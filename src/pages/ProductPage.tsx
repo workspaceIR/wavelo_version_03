@@ -7,6 +7,7 @@ import { ProductDofBento } from '../components/ProductDofBento';
 import { HardwareLoupeShowcase } from '../components/HardwareLoupeShowcase';
 import { ProductSpecMatrix } from '../components/ProductSpecMatrix';
 import { ProductReleaseDossierCard } from '../components/ProductReleaseDossierCard';
+import productHeroCameraUrl from '../assets/images/camera_above_curved_monitor_1797095705748.jpg';
 
 interface ProductPageProps {
   copy: TranslationContent['product'];
@@ -15,7 +16,7 @@ interface ProductPageProps {
   onNavigate: (page: PageRoute) => void;
 }
 
-const PRODUCT_HERO_IMAGE = '/src/assets/images/hero_product_precision.webp';
+const PRODUCT_HERO_IMAGE = productHeroCameraUrl;
 const PRODUCT_DETAIL_IMAGE = '/assets/aistudio/image_bc0b9034.webp';
 
 export const ProductPage: React.FC<ProductPageProps> = ({
@@ -52,6 +53,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({
           loading="eager"
           decoding="async"
           fetchPriority="high"
+          referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover object-[66%_42%] sm:object-center select-none transition-transform duration-500 ease-out"
           style={{
             transform: heroCursor.active

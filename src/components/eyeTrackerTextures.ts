@@ -2,15 +2,64 @@ import * as THREE from 'three';
 import natureAlpinePhotoUrl from '../assets/images/nature_alpine_forest_1797083578201.jpg';
 import natureWaterfallPhotoUrl from '../assets/images/nature_green_waterfall_1797083578953.jpg';
 
+const naturePhotoListeners = new Set<() => void>();
+
 const loadCachedPhoto = (src: string): HTMLImageElement | null => {
   if (typeof Image === 'undefined') return null;
   const img = new Image();
+  img.onload = () => {
+    naturePhotoListeners.forEach((cb) => cb());
+  };
   img.src = src;
   return img;
 };
 
 const NATURE_ALPINE_IMG = loadCachedPhoto(natureAlpinePhotoUrl);
 const NATURE_WATERFALL_IMG = loadCachedPhoto(natureWaterfallPhotoUrl);
+
+export function onNaturePhotosReady(cb: () => void): () => void {
+  if (
+    (NATURE_ALPINE_IMG &&
+      NATURE_ALPINE_IMG.complete &&
+      NATURE_ALPINE_IMG.naturalWidth > 0) ||
+    (NATURE_WATERFALL_IMG &&
+      NATURE_WATERFALL_IMG.complete &&
+      NATURE_WATERFALL_IMG.naturalWidth > 0)
+  ) {
+    cb();
+  }
+  naturePhotoListeners.add(cb);
+  return () => {
+    naturePhotoListeners.delete(cb);
+  };
+}
+
+const drawCoverImage = (
+  c: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number
+) => {
+  const sw = img.naturalWidth;
+  const sh = img.naturalHeight;
+  if (sw <= 0 || sh <= 0) return;
+  const srcRatio = sw / sh;
+  const dstRatio = dw / dh;
+  let sx = 0;
+  let sy = 0;
+  let sWidth = sw;
+  let sHeight = sh;
+  if (srcRatio > dstRatio) {
+    sWidth = sh * dstRatio;
+    sx = (sw - sWidth) * 0.5;
+  } else {
+    sHeight = sw / dstRatio;
+    sy = (sh - sHeight) * 0.5;
+  }
+  c.drawImage(img, sx, sy, sWidth, sHeight, dx, dy, dw, dh);
+};
 
 export type MonitorContentMode =
   | 'website'
@@ -363,31 +412,29 @@ export interface DynamicMonitorHandle {
 }
 
 const CODE_LINES = [
-  'import { DualAxisRail, PupilEstimator } from "@wavelot/sdk";',
+  'import numpy as np',
+  'from eco_lab import WikiCorpus, NatureVision, Telemetry',
   '',
-  'const tracker = new DualAxisRail({',
-  '  spanMm: 1080,',
-  '  irWavelengthNm: 850,',
-  '  sampleRateHz: 240,',
-  '});',
+  'study = WikiCorpus.fetch("Alpine_forest_watershed")',
+  'frame = NatureVision.load("alpine_lake_04.jpg")',
   '',
-  'export function solveCornealGaze(frame: NirFrame) {',
-  '  const pupil = PupilEstimator.fitEllipse(frame.roi);',
-  '  const glintP1 = frame.extractPurkinjeCluster(12);',
-  '  const v_pc = pupil.center.sub(glintP1.centroid);',
+  'def analyze_watershed_research(frame, wiki_refs):',
+  '    # Correlate canopy density & glacial runoff data',
+  '    ndvi_mean = frame.compute_ndvi(band_nir=850)',
+  '    canopy_pct = round(frame.evergreen_cover * 100, 1)',
+  '    dissolved_o2 = Telemetry.water_oxygen(elev_m=2140)',
+  '    r_squared = np.corrcoef(ndvi_mean, wiki_refs.idx)[0, 1]',
   '',
-  '  // Planar multi-monitor homography projection',
-  '  const screenPt = H_matrix.project(v_pc, frame.planeId);',
-  '  const railX = clamp(screenPt.x, -540, 540);',
-  '  const yaw = atan2(eye.x - railX, eye.z);',
-  '  const pitch = -atan2(eye.y - camY, hypot(dx, dz));',
+  '    return {',
+  '        "biome": "Subalpine Conifer Watershed",',
+  '        "ndvi": round(ndvi_mean, 3),        # 0.847 verified',
+  '        "canopy": f"{canopy_pct}%",         # 88.4% dense',
+  '        "o2_mg_l": dissolved_o2,            # 9.84 mg/L',
+  '        "r2_fit": round(r_squared, 3),      # 0.964',
+  '    }',
   '',
-  '  tracker.dispatchServo({ railX, yaw, pitch });',
-  '  return { screenPt, confidence: pupil.snrDb };',
-  '}',
-  '',
-  '// Stream packet verified: RMSE 0.14 deg @ 240Hz',
-  'tracker.on("fixation", (ev) => telemetry.push(ev));',
+  'results = analyze_watershed_research(frame, study)',
+  'print(f"[SYNC] Research complete: {results}")',
 ];
 
 const MATH_STREAM = [
@@ -478,118 +525,228 @@ export function createDynamicMonitorDrawer(
   };
 
   const drawCodeMode = (c: CanvasRenderingContext2D, timeSec: number) => {
-    drawFrameBase(c, 'IDE · PROGRAMMING WORKSPACE', timeSec);
+    // Authentic VS Code Dark+ Workspace
+    c.fillStyle = '#1e1e1e';
+    c.fillRect(0, 0, w, h);
 
-    // Editor Tabs Strip
-    c.fillStyle = 'rgba(9, 24, 40, 0.96)';
-    c.fillRect(0, 34, w, 26);
-    const codeTabs = ['eyeTracker.ts', 'gazeSolver.py', 'natureCam.tsx'];
-    for (let t = 0; t < codeTabs.length; t++) {
-      const tx = 16 + t * 124;
-      c.fillStyle = t === 0 ? '#1d5b8c' : 'rgba(19, 43, 68, 0.85)';
+    // 1. VS Code Top Title Bar (#323233)
+    c.fillStyle = '#323233';
+    c.fillRect(0, 0, w, 24);
+    const macDots = ['#ff5f56', '#ffbd2e', '#27c93f'];
+    for (let d = 0; d < macDots.length; d++) {
+      c.fillStyle = macDots[d];
       c.beginPath();
-      c.roundRect(tx, 37, 118, 20, 4);
+      c.arc(14 + d * 13, 12, 4, 0, Math.PI * 2);
       c.fill();
-      c.fillStyle = t === 0 ? '#ffffff' : '#8cc9f8';
-      c.font = '700 10px monospace';
-      c.fillText(codeTabs[t], tx + 10, 50);
     }
+    c.fillStyle = '#cccccc';
+    c.font = '500 10px Inter, system-ui, sans-serif';
+    c.fillText('alpine_research.py — wavelo-eco-lab — Visual Studio Code', 165, 16);
 
-    // Left File Explorer Sidebar
-    c.fillStyle = 'rgba(8, 20, 34, 0.95)';
-    c.strokeStyle = 'rgba(91, 176, 240, 0.25)';
-    c.lineWidth = 1;
+    // 2. Far-left Activity Bar (#333333)
+    c.fillStyle = '#333333';
+    c.fillRect(0, 24, 30, h - 44);
+    // Active Explorer indicator bar
+    c.fillStyle = '#ffffff';
+    c.fillRect(0, 28, 2, 26);
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = 1.4;
+    c.strokeRect(8, 34, 13, 15);
+    // Activity icons (Search, Git, Debug, Extensions)
+    c.strokeStyle = '#858585';
     c.beginPath();
-    c.roundRect(16, 66, 116, h - 92, 6);
-    c.fill();
+    c.arc(14, 72, 5.5, 0, Math.PI * 2);
     c.stroke();
+    c.beginPath();
+    c.moveTo(18, 76);
+    c.lineTo(22, 80);
+    c.stroke();
+    c.strokeRect(9, 96, 11, 11);
+    c.fillStyle = '#007acc';
+    c.beginPath();
+    c.arc(21, 106, 5.5, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#ffffff';
+    c.font = '700 7.5px monospace';
+    c.fillText('3', 19, 108.5);
+    c.strokeStyle = '#858585';
+    c.strokeRect(9, 124, 11, 11);
 
-    const treeItems = [
-      'src/',
-      '  optics/',
-      '  eyeTracker.ts',
-      '  gazeSolver.py',
-      '  textures.ts',
-      '  natureCam.tsx',
-      '  config.json',
+    // 3. Explorer Sidebar (#252526)
+    c.fillStyle = '#252526';
+    c.fillRect(30, 24, 122, h - 44);
+    c.fillStyle = '#bbbbbb';
+    c.font = '700 9px Inter, system-ui, sans-serif';
+    c.fillText('EXPLORER', 38, 39);
+    c.fillStyle = '#cccccc';
+    c.font = '700 9.5px monospace';
+    c.fillText('v WAVELO-ECO-LAB', 36, 57);
+
+    const vsTree = [
+      { label: 'v data/', indent: 42, active: false, folder: true },
+      { label: 'alpine_samples.csv', indent: 52, active: false, folder: false },
+      { label: 'wiki_taxonomy.json', indent: 52, active: false, folder: false },
+      { label: 'v src/', indent: 42, active: false, folder: true },
+      { label: 'alpine_research.py', indent: 52, active: true, folder: false },
+      { label: 'canopy_ndvi.ts', indent: 52, active: false, folder: false },
+      { label: 'gaze_log.py', indent: 52, active: false, folder: false },
+      { label: 'README.md', indent: 42, active: false, folder: false },
     ];
-    for (let f = 0; f < treeItems.length; f++) {
-      const selected = f === 2;
-      if (selected) {
-        c.fillStyle = 'rgba(29, 91, 140, 0.42)';
-        c.fillRect(18, 76 + f * 22, 112, 20);
+    for (let f = 0; f < vsTree.length; f++) {
+      const row = vsTree[f];
+      const ry = 74 + f * 20;
+      if (row.active) {
+        c.fillStyle = '#37373d';
+        c.fillRect(30, ry - 13, 122, 19);
       }
-      c.fillStyle = selected ? '#ffffff' : f < 2 ? '#6ec4ff' : '#94a3b8';
-      c.font = f < 2 ? '700 10px monospace' : '500 10px monospace';
-      c.fillText(treeItems[f], 24, 90 + f * 22);
+      c.fillStyle = row.active ? '#ffffff' : row.folder ? '#d4d4d4' : '#9cdcfe';
+      c.font = row.folder ? '700 9.5px monospace' : '500 9.5px monospace';
+      c.fillText(row.label, row.indent, ry, 102);
     }
 
-    // Code editor container
-    c.fillStyle = 'rgba(7, 17, 29, 0.94)';
-    c.strokeStyle = 'rgba(91, 176, 240, 0.3)';
+    // Research summary mini-panel in Explorer bottom
+    c.fillStyle = '#1b2632';
+    c.fillRect(36, 250, 110, 74);
+    c.strokeStyle = '#007acc';
     c.lineWidth = 1;
-    c.beginPath();
-    c.roundRect(140, 66, w - 156, h - 92, 8);
-    c.fill();
-    c.stroke();
+    c.strokeRect(36, 250, 110, 74);
+    c.fillStyle = '#4ec9b0';
+    c.font = '700 8.5px monospace';
+    c.fillText('LIVE DATASET', 43, 265);
+    c.fillStyle = '#d4d4d4';
+    c.font = '500 9px monospace';
+    c.fillText('NDVI  : 0.847', 43, 282);
+    c.fillText('Cover : 88.4%', 43, 297);
+    c.fillText('R^2   : 0.964', 43, 312);
 
+    // 4. Editor Tab Bar (#2d2d2d)
+    const edX = 152;
+    const edW = w - edX;
+    c.fillStyle = '#252526';
+    c.fillRect(edX, 24, edW, 24);
+    const vsTabs = ['alpine_research.py', 'alpine_samples.csv', 'wiki_taxonomy.json'];
+    for (let t = 0; t < vsTabs.length; t++) {
+      const tx = edX + t * 136;
+      const isAct = t === 0;
+      c.fillStyle = isAct ? '#1e1e1e' : '#2d2d2d';
+      c.fillRect(tx, 24, 135, 24);
+      if (isAct) {
+        c.fillStyle = '#007acc';
+        c.fillRect(tx, 24, 135, 2);
+      }
+      c.fillStyle = isAct ? '#ffffff' : '#969696';
+      c.font = '500 9.5px monospace';
+      c.fillText(vsTabs[t], tx + 10, 40, 118);
+    }
+
+    // Breadcrumb strip
+    c.fillStyle = '#1e1e1e';
+    c.fillRect(edX, 48, edW, 18);
+    c.fillStyle = '#8e8e8e';
+    c.font = '500 9px monospace';
+    c.fillText('src  >  alpine_research.py  >  analyze_watershed_research()', edX + 10, 60);
+
+    // 5. Code Editor Area (y: 66..244)
     c.save();
     c.beginPath();
-    c.roundRect(140, 66, w - 156, h - 92, 8);
+    c.rect(edX, 66, edW - 36, 178);
     c.clip();
 
-    const lineH = 21;
+    const lineH = 19;
     const totalScrollH = CODE_LINES.length * lineH;
-    const scrollPx = (timeSec * 22) % totalScrollH;
-    const activeLine = Math.floor(timeSec * 2.1) % CODE_LINES.length;
+    const scrollPx = (timeSec * 14) % totalScrollH;
+    const activeLine = Math.floor(timeSec * 1.6) % CODE_LINES.length;
 
     for (let repeat = 0; repeat < 2; repeat++) {
       for (let i = 0; i < CODE_LINES.length; i++) {
-        const y = 88 + i * lineH + repeat * totalScrollH - scrollPx;
-        if (y < 60 || y > h - 22) continue;
+        const y = 84 + i * lineH + repeat * totalScrollH - scrollPx;
+        if (y < 60 || y > 246) continue;
 
         if (i === activeLine) {
-          c.fillStyle = 'rgba(29, 91, 140, 0.34)';
-          c.fillRect(144, y - 14, w - 164, lineH);
+          c.fillStyle = '#28282b';
+          c.fillRect(edX, y - 13, edW - 36, lineH);
+          c.strokeStyle = '#3a3a40';
+          c.strokeRect(edX, y - 13, edW - 36, lineH);
         }
 
-        // Line number
-        c.fillStyle = '#4c6d8e';
-        c.font = '500 10.5px monospace';
-        c.fillText(String(i + 1).padStart(2, '0'), 150, y);
+        // Line numbers (#858585)
+        c.fillStyle = i === activeLine ? '#c6c6c6' : '#6e7681';
+        c.font = '500 10px monospace';
+        c.fillText(String(i + 1).padStart(2, ' '), edX + 8, y);
 
         const text = CODE_LINES[i];
-        if (text.trim().startsWith('//')) {
-          c.fillStyle = '#6ee7b7';
+        if (text.trim().startsWith('#')) {
+          c.fillStyle = '#6a9955';
         } else if (
-          text.includes('import') ||
-          text.includes('export') ||
-          text.includes('return') ||
-          text.includes('const')
+          text.startsWith('import ') ||
+          text.startsWith('from ') ||
+          text.startsWith('def ') ||
+          text.includes('return ')
         ) {
-          c.fillStyle = '#6ec4ff';
-        } else if (text.includes('tracker') || text.includes('PupilEstimator')) {
-          c.fillStyle = '#fbbf24';
+          c.fillStyle = '#569cd6';
+        } else if (text.includes('"')) {
+          c.fillStyle = '#ce9178';
+        } else if (text.includes('Telemetry') || text.includes('WikiCorpus') || text.includes('NatureVision')) {
+          c.fillStyle = '#4ec9b0';
+        } else if (text.includes('(')) {
+          c.fillStyle = '#dcdcaa';
         } else {
-          c.fillStyle = '#e2effb';
+          c.fillStyle = '#d4d4d4';
         }
-        c.font = '500 11.5px monospace';
-        c.fillText(text, 174, y, w - 190);
+        c.font = '500 11px monospace';
+        c.fillText(text, edX + 32, y, edW - 72);
       }
     }
-
-    // Terminal cursor bar at bottom
-    c.fillStyle = 'rgba(13, 33, 54, 0.96)';
-    c.fillRect(140, h - 54, w - 156, 28);
-    c.fillStyle = '#34d399';
-    c.font = '600 10.5px monospace';
-    const pkt = (Math.floor(timeSec * 240) % 9000) + 1000;
-    c.fillText(
-      `> tsc --watch · pkt #${pkt} · 0 errors ${Math.floor(timeSec * 2) % 2 ? '█' : ''}`,
-      152,
-      h - 36
-    );
     c.restore();
+
+    // VS Code Right Minimap
+    c.fillStyle = '#1b1b1c';
+    c.fillRect(w - 36, 66, 36, 178);
+    c.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    c.fillRect(w - 35, 76 + ((timeSec * 6) % 70), 34, 42);
+    for (let m = 0; m < 18; m++) {
+      c.fillStyle = m % 4 === 0 ? '#569cd6' : m % 3 === 0 ? '#ce9178' : '#555555';
+      c.fillRect(w - 31, 72 + m * 8, 12 + ((m * 7) % 16), 3);
+    }
+
+    // 6. VS Code Integrated Terminal Panel (y: 244..340)
+    c.fillStyle = '#181818';
+    c.fillRect(edX, 244, edW, 96);
+    c.fillStyle = '#3c3c3c';
+    c.fillRect(edX, 244, edW, 1);
+
+    c.fillStyle = '#858585';
+    c.font = '600 8.5px Inter, system-ui, sans-serif';
+    c.fillText('PROBLEMS   OUTPUT   DEBUG CONSOLE', edX + 12, 259);
+    c.fillStyle = '#ffffff';
+    c.fillText('TERMINAL', edX + 206, 259);
+    c.fillStyle = '#007acc';
+    c.fillRect(edX + 204, 263, 46, 1.5);
+
+    c.fillStyle = '#4ec9b0';
+    c.font = '500 9.5px monospace';
+    c.fillText('$ python3 src/alpine_research.py --correlate wiki,photo', edX + 12, 281);
+    c.fillStyle = '#cccccc';
+    const sampleIdx = (Math.floor(timeSec * 3) % 88) + 12;
+    c.fillText(
+      `[DATA #0${sampleIdx}] NDVI=0.847 · Canopy=88.4% · O2=9.84 mg/L`,
+      edX + 12,
+      299
+    );
+    c.fillStyle = '#6a9955';
+    c.fillText(
+      `[RESEARCH] R²=0.964 verified against Wikipedia biome notes ${Math.floor(timeSec * 2) % 2 ? '█' : ''}`,
+      edX + 12,
+      317
+    );
+
+    // 7. Signature VS Code Blue Status Bar (#007acc)
+    c.fillStyle = '#007acc';
+    c.fillRect(0, h - 20, w, 20);
+    c.fillStyle = '#ffffff';
+    c.font = '600 9.5px Inter, system-ui, sans-serif';
+    c.fillText('main*   0 Errors  0 Warnings', 12, h - 6.5);
+    c.fillText('Ln 14, Col 28   Spaces: 4   UTF-8   Python 3.12 (Research)', w - 285, h - 6.5);
   };
 
   const drawMathMode = (c: CanvasRenderingContext2D, timeSec: number) => {
@@ -1005,344 +1162,195 @@ export function createDynamicMonitorDrawer(
     timeSec: number,
     conversation?: MonitorConversationState
   ) => {
-    const siteIdx = Math.floor(timeSec / 6.8) % 3;
-    const activeCard =
-      conversation?.readingLineIndex ?? Math.floor(timeSec / 3.2) % 3;
+    const activePara =
+      conversation?.readingLineIndex ?? Math.floor(timeSec / 3.4) % 3;
 
-    // Browser Chrome Bar
-    const isLightSite = siteIdx === 2;
-    if (isLightSite) {
-      c.fillStyle = '#f4f6f9';
-      c.fillRect(0, 0, w, h);
-    } else {
-      drawFrameBase(c, 'MULTI-SITE BROWSER', timeSec);
-    }
+    // Classic Wikipedia White Article Canvas
+    c.fillStyle = '#ffffff';
+    c.fillRect(0, 0, w, h);
 
-    // Browser Tab Strip
-    c.fillStyle = isLightSite ? '#e2e8f0' : 'rgba(9, 24, 40, 0.96)';
-    c.fillRect(0, isLightSite ? 0 : 34, w, 30);
-    const tabY = isLightSite ? 4 : 38;
-    const tabs = ['wavelot.tech', 'nordicphoto.org', 'archstudio.design'];
-    for (let t = 0; t < tabs.length; t++) {
-      const tx = 14 + t * 142;
-      const selected = t === siteIdx;
-      c.fillStyle = selected
-        ? isLightSite
-          ? '#ffffff'
-          : '#1d5b8c'
-        : isLightSite
-          ? '#cbd5e1'
-          : 'rgba(19, 43, 68, 0.8)';
-      c.beginPath();
-      c.roundRect(tx, tabY, 134, 22, 5);
-      c.fill();
-      c.fillStyle = selected
-        ? isLightSite
-          ? '#0f172a'
-          : '#ffffff'
-        : isLightSite
-          ? '#475569'
-          : '#8cc9f8';
-      c.font = '700 10px Inter, system-ui, sans-serif';
-      c.fillText(tabs[t], tx + 10, tabY + 14);
-    }
+    // Left Wikipedia Sidebar (#f8f9fa)
+    c.fillStyle = '#f8f9fa';
+    c.fillRect(0, 0, 108, h);
+    c.fillStyle = '#a7d7f9';
+    c.fillRect(108, 0, 1, h);
 
-    // URL pill on right
-    c.fillStyle = isLightSite ? '#ffffff' : 'rgba(13, 33, 54, 0.94)';
+    // Classic Wikipedia Globe Crest + Wordmark
+    c.fillStyle = '#eaecf0';
+    c.strokeStyle = '#a2a9b1';
+    c.lineWidth = 1.2;
     c.beginPath();
-    c.roundRect(446, tabY, 178, 22, 5);
+    c.arc(54, 34, 18, 0, Math.PI * 2);
     c.fill();
-    c.fillStyle = isLightSite ? '#1d5b8c' : '#6ec4ff';
-    c.font = '600 9.5px monospace';
-    c.fillText(`https://${tabs[siteIdx]}`, 454, tabY + 14);
+    c.stroke();
+    c.fillStyle = '#202122';
+    c.font = '700 16px Georgia, serif';
+    c.textAlign = 'center';
+    c.fillText('W', 54, 40);
+    c.font = '700 10.5px Georgia, serif';
+    c.fillText('WIKIPEDIA', 54, 66);
+    c.fillStyle = '#54595d';
+    c.font = '400 7.5px Georgia, serif';
+    c.fillText('The Free Encyclopedia', 54, 77);
+    c.textAlign = 'left';
 
-    if (siteIdx === 0) {
-      // SITE 1: WaveloT Tech Optics Website (Photo/Art + 3 Readable Cards)
-      c.fillStyle = '#081829';
-      c.strokeStyle = 'rgba(110, 196, 255, 0.36)';
-      c.lineWidth = 1;
-      c.beginPath();
-      c.roundRect(16, 76, 210, h - 98, 8);
-      c.fill();
-      c.stroke();
+    // Sidebar Navigation Links
+    const wikiNav = [
+      'Main page',
+      'Contents',
+      'Current events',
+      'Random article',
+      'About Wikipedia',
+      'Tools',
+      'Cite this page',
+      'Download PDF',
+    ];
+    for (let n = 0; n < wikiNav.length; n++) {
+      c.fillStyle = n === 1 ? '#202122' : '#3366cc';
+      c.font = n === 1 ? '700 9.5px sans-serif' : '400 9.5px sans-serif';
+      c.fillText(wikiNav[n], 12, 102 + n * 18);
+    }
 
-      const imgCx = 121;
-      const imgCy = 160;
-      const glow = c.createRadialGradient(imgCx, imgCy, 10, imgCx, imgCy, 74);
-      glow.addColorStop(0, '#6ec4ff');
-      glow.addColorStop(0.38, '#1d5b8c');
-      glow.addColorStop(0.85, '#0b223a');
-      glow.addColorStop(1, '#081829');
-      c.fillStyle = glow;
-      c.beginPath();
-      c.arc(imgCx, imgCy, 72, 0, Math.PI * 2);
-      c.fill();
+    // Top Wikipedia Header Bar (Browser URL + Search Box)
+    c.fillStyle = '#f8f9fa';
+    c.fillRect(109, 0, w - 109, 34);
+    c.fillStyle = '#a7d7f9';
+    c.fillRect(109, 33, w - 109, 1);
 
-      c.fillStyle = '#040b14';
-      c.beginPath();
-      c.arc(imgCx, imgCy, 21, 0, Math.PI * 2);
-      c.fill();
+    // Tabs: Article | Talk | Read | Edit
+    c.fillStyle = '#ffffff';
+    c.fillRect(120, 10, 56, 24);
+    c.strokeStyle = '#a7d7f9';
+    c.strokeRect(120, 10, 56, 24);
+    c.fillStyle = '#202122';
+    c.font = '600 9.5px sans-serif';
+    c.fillText('Article', 131, 25);
+    c.fillStyle = '#3366cc';
+    c.fillText('Talk', 186, 25);
+    c.fillText('Read   Edit   View history', 240, 25);
 
-      c.strokeStyle = '#9fd6ff';
-      c.lineWidth = 2;
-      c.beginPath();
-      c.arc(imgCx, imgCy, 35 + Math.sin(timeSec * 2) * 2, 0, Math.PI * 2);
-      c.stroke();
+    // Wikipedia Search Input
+    c.fillStyle = '#ffffff';
+    c.strokeStyle = '#a2a9b1';
+    c.fillRect(422, 7, 206, 20);
+    c.strokeRect(422, 7, 206, 20);
+    c.fillStyle = '#54595d';
+    c.font = '400 9.5px sans-serif';
+    c.fillText('Search Wikipedia', 430, 20);
 
-      c.fillStyle = '#f8fafc';
-      c.font = '700 13px Inter, system-ui, sans-serif';
-      c.fillText('WaveloT Optics', 30, 262);
-      c.fillStyle = '#9ec3e6';
-      c.font = '500 10.5px Inter, system-ui, sans-serif';
-      drawWrappedText(
-        c,
-        'Calm hardware built around natural eye movement.',
-        30,
-        280,
-        182,
-        15,
-        2
-      );
+    // Article Heading (Georgia serif)
+    const bodyX = 122;
+    const bodyW = 330;
+    c.fillStyle = '#000000';
+    c.font = '400 20px Georgia, serif';
+    c.fillText('Alpine forest watershed', bodyX, 58);
+    c.fillStyle = '#a2a9b1';
+    c.fillRect(bodyX, 64, w - bodyX - 14, 1);
 
-      for (let i = 0; i < WEBSITE_CARDS.length; i++) {
-        const card = WEBSITE_CARDS[i];
-        const cy = 76 + i * 87;
-        const isActive = i === activeCard;
+    c.fillStyle = '#54595d';
+    c.font = '400 9.5px sans-serif';
+    c.fillText('From Wikipedia, the free encyclopedia', bodyX, 78);
 
-        c.fillStyle = isActive
-          ? 'rgba(29, 91, 140, 0.36)'
-          : 'rgba(11, 29, 48, 0.88)';
-        c.strokeStyle = isActive ? '#6ec4ff' : 'rgba(91, 176, 240, 0.25)';
-        c.lineWidth = isActive ? 2 : 1;
-        c.beginPath();
-        c.roundRect(238, cy, w - 254, 78, 8);
-        c.fill();
-        c.stroke();
+    // Main Encyclopedia Article Paragraphs
+    const wikiParas = [
+      {
+        heading: '',
+        text: 'An alpine forest watershed is a high-elevation catchment basin where evergreen conifer canopies regulate glacial snowmelt, soil moisture, and freshwater clarity [1]. Field studies measure Normalized Difference Vegetation Index (NDVI) alongside dissolved oxygen across pristine lakes [2].',
+      },
+      {
+        heading: '1  Optical Canopy Survey',
+        text: 'Near-infrared imagery reveals subalpine spruce and pine stands covering 88.4% of intact drainage basins, stabilizing riparian water temperatures [3].',
+      },
+      {
+        heading: '2  Hydrological Modeling',
+        text: 'Combining aerial imagery with Python regression correlates canopy reflectivity (NDVI 0.847) and oxygen saturation (R² = 0.964) across alpine habitats [4].',
+      },
+    ];
 
-        c.fillStyle = isActive ? '#82ccff' : '#6b94ba';
-        c.font = '700 9.5px monospace';
-        c.fillText(card.tag, 250, cy + 17);
+    let curY = 98;
+    for (let p = 0; p < wikiParas.length; p++) {
+      const para = wikiParas[p];
+      const isFocused = p === activePara;
 
-        c.fillStyle = '#f8fafc';
-        c.font = '700 12.5px Inter, system-ui, sans-serif';
-        c.fillText(card.title, 250, cy + 35, w - 278);
-
-        c.fillStyle = '#cbd5e1';
-        c.font = '400 11px Inter, system-ui, sans-serif';
-        drawWrappedText(c, card.body, 250, cy + 52, w - 278, 14, 2);
+      if (para.heading) {
+        c.fillStyle = '#000000';
+        c.font = '600 12.5px Georgia, serif';
+        c.fillText(para.heading, bodyX, curY);
+        c.fillStyle = '#c8ccd1';
+        c.fillRect(bodyX, curY + 4, bodyW, 1);
+        curY += 18;
       }
-    } else if (siteIdx === 1) {
-      // SITE 2: Nordic Photo Magazine (Sunset Alpine Lake Photo + Gallery + Article)
-      c.fillStyle = 'rgba(10, 22, 36, 0.92)';
-      c.strokeStyle = 'rgba(251, 191, 36, 0.35)';
-      c.lineWidth = 1;
-      c.beginPath();
-      c.roundRect(16, 76, 300, 174, 8);
-      c.fill();
-      c.stroke();
 
-      // Real photorealistic Alpine Forest Lake photograph (with procedural fallback before decode)
-      c.save();
-      c.beginPath();
-      c.roundRect(22, 82, 288, 126, 6);
-      c.clip();
-      if (NATURE_ALPINE_IMG && NATURE_ALPINE_IMG.complete && NATURE_ALPINE_IMG.naturalWidth > 0) {
-        c.drawImage(NATURE_ALPINE_IMG, 22, 82, 288, 126);
-      } else {
-        const sky = c.createLinearGradient(22, 82, 22, 165);
-        sky.addColorStop(0, '#1e293b');
-        sky.addColorStop(0.55, '#7c3aed');
-        sky.addColorStop(0.85, '#f97316');
-        sky.addColorStop(1, '#fde047');
-        c.fillStyle = sky;
-        c.fillRect(22, 82, 288, 126);
+      if (isFocused) {
+        c.fillStyle = 'rgba(51, 102, 204, 0.08)';
+        c.fillRect(bodyX - 4, curY - 12, bodyW + 8, p === 0 ? 74 : 52);
+        c.fillStyle = '#3366cc';
+        c.fillRect(bodyX - 4, curY - 12, 2.5, p === 0 ? 74 : 52);
       }
-      c.restore();
 
-      c.fillStyle = '#fef3c7';
-      c.font = '700 11.5px Inter, system-ui, sans-serif';
-      c.fillText('Alpine Forest & Lake · Environment', 26, 228);
-      c.fillStyle = '#94a3b8';
-      c.font = '500 10px monospace';
-      c.fillText('FEATURED NATURE PHOTO · ECO ATLAS', 26, 243);
+      c.fillStyle = '#202122';
+      c.font = '400 10.5px sans-serif';
+      drawWrappedText(c, para.text, bodyX, curY, bodyW, 15, p === 0 ? 5 : 4);
+      curY += p === 0 ? 84 : 58;
+    }
 
-      // Waterfall Photo Thumbnail + Mini Gallery Strip below main photo
-      c.save();
-      c.beginPath();
-      c.roundRect(16, 258, 142, 78, 6);
-      c.clip();
-      if (NATURE_WATERFALL_IMG && NATURE_WATERFALL_IMG.complete && NATURE_WATERFALL_IMG.naturalWidth > 0) {
-        c.drawImage(NATURE_WATERFALL_IMG, 16, 258, 142, 78);
-      } else {
-        c.fillStyle = '#16a34a';
-        c.fillRect(16, 258, 142, 78);
-      }
-      c.fillStyle = 'rgba(7, 18, 30, 0.68)';
-      c.fillRect(16, 312, 142, 24);
-      c.fillStyle = '#f8fafc';
-      c.font = '600 10px Inter, system-ui, sans-serif';
-      c.fillText('Forest Waterfall', 24, 328);
-      c.restore();
+    // Blue inline citation links hint
+    c.fillStyle = '#3366cc';
+    c.font = '400 9px sans-serif';
+    c.fillText('[1] Alpine Ecology Journal   [2] Hydrology Atlas   [3] Eco-Sensor Lab', bodyX, h - 14);
 
-      c.fillStyle = '#0f392c';
-      c.beginPath();
-      c.roundRect(166, 258, 150, 78, 6);
-      c.fill();
-      c.fillStyle = '#6ee7b7';
-      c.font = '700 9.5px monospace';
-      c.fillText('ECO TELEMETRY', 176, 278);
-      c.fillStyle = '#e2effb';
-      c.font = '500 10.5px Inter, system-ui, sans-serif';
-      drawWrappedText(c, 'Pure mountain watershed & forest canopy.', 176, 296, 132, 14, 2);
+    // Classic Right-Side Wikipedia Infobox (#f8f9fa)
+    const boxX = 466;
+    const boxW = w - boxX - 12;
+    c.fillStyle = '#f8f9fa';
+    c.strokeStyle = '#a2a9b1';
+    c.lineWidth = 1;
+    c.fillRect(boxX, 74, boxW, 268);
+    c.strokeRect(boxX, 74, boxW, 268);
 
-      // Right Column Editorial Article & Story Cards
-      const photoStories = [
-        {
-          k: 'EDITORIAL · LIGHT & COLOR',
-          t: 'Capturing alpine dusk in natural HDR',
-          b: 'Dynamic range studies across mountain lakes and twilight horizons.',
-        },
-        {
-          k: 'FIELD NOTES · LENS OPTICS',
-          t: 'Wide-angle framing across 3 screens',
-          b: 'Curved panoramic previews preserve peripheral perspective naturally.',
-        },
-        {
-          k: 'USER STORY · READERS',
-          t: 'Why visual readers scan photos first',
-          b: 'Eye tracking reveals natural jumps between skyline highlights and captions.',
-        },
-      ];
-      for (let i = 0; i < photoStories.length; i++) {
-        const st = photoStories[i];
-        const cy = 76 + i * 87;
-        const active = i === activeCard;
-        c.fillStyle = active
-          ? 'rgba(234, 88, 12, 0.25)'
-          : 'rgba(11, 29, 48, 0.88)';
-        c.strokeStyle = active ? '#fb923c' : 'rgba(91, 176, 240, 0.25)';
-        c.lineWidth = active ? 2 : 1;
-        c.beginPath();
-        c.roundRect(328, cy, w - 344, 78, 8);
-        c.fill();
-        c.stroke();
+    c.fillStyle = '#cedff2';
+    c.fillRect(boxX + 4, 78, boxW - 8, 22);
+    c.fillStyle = '#202122';
+    c.font = '700 10px sans-serif';
+    c.textAlign = 'center';
+    c.fillText('Alpine Watershed', boxX + boxW / 2, 93);
+    c.textAlign = 'left';
 
-        c.fillStyle = active ? '#fdba74' : '#8cc9f8';
-        c.font = '700 9.5px monospace';
-        c.fillText(st.k, 340, cy + 17);
-        c.fillStyle = '#ffffff';
-        c.font = '700 12px Inter, system-ui, sans-serif';
-        c.fillText(st.t, 340, cy + 35, w - 366);
-        c.fillStyle = '#cbd5e1';
-        c.font = '400 10.5px Inter, system-ui, sans-serif';
-        drawWrappedText(c, st.b, 340, cy + 52, w - 366, 14, 2);
-      }
+    // Thumbnail photo inside Infobox
+    c.save();
+    c.beginPath();
+    c.rect(boxX + 10, 106, boxW - 20, 74);
+    c.clip();
+    if (NATURE_ALPINE_IMG && NATURE_ALPINE_IMG.complete && NATURE_ALPINE_IMG.naturalWidth > 0) {
+      drawCoverImage(c, NATURE_ALPINE_IMG, boxX + 10, 106, boxW - 20, 74);
     } else {
-      // SITE 3: Architectural Design Studio (Light Editorial Website + Architectural Sketch/Photo)
-      c.fillStyle = '#0f172a';
-      c.font = '800 17px Inter, system-ui, sans-serif';
-      c.fillText('NORTHERN PAVILION · 2026 DESIGN STUDY', 18, 62);
+      c.fillStyle = '#1e6b52';
+      c.fillRect(boxX + 10, 106, boxW - 20, 74);
+    }
+    c.restore();
 
-      // Architectural Pavilion Illustration Card
-      c.fillStyle = '#ffffff';
-      c.strokeStyle = '#cbd5e1';
-      c.lineWidth = 1.5;
-      c.beginPath();
-      c.roundRect(16, 74, 312, 266, 10);
-      c.fill();
-      c.stroke();
+    c.fillStyle = '#54595d';
+    c.font = '400 8.5px sans-serif';
+    c.fillText('Subalpine glacial basin & conifers', boxX + 12, 192);
 
-      c.save();
-      c.beginPath();
-      c.roundRect(24, 82, 296, 168, 6);
-      c.clip();
-      const skyG = c.createLinearGradient(24, 82, 24, 250);
-      skyG.addColorStop(0, '#bae6fd');
-      skyG.addColorStop(0.65, '#f0f9ff');
-      skyG.addColorStop(1, '#e2e8f0');
-      c.fillStyle = skyG;
-      c.fillRect(24, 82, 296, 168);
-
-      // Sunlit glass & concrete architecture
-      c.fillStyle = '#334155';
-      c.beginPath();
-      c.moveTo(46, 166);
-      c.lineTo(290, 142);
-      c.lineTo(290, 156);
-      c.lineTo(46, 178);
-      c.closePath();
-      c.fill();
-
-      c.fillStyle = '#93c5fd';
-      c.fillRect(72, 168, 192, 54);
-      c.strokeStyle = '#1e293b';
-      c.lineWidth = 2;
-      for (let x = 72; x <= 264; x += 38) {
-        c.beginPath();
-        c.moveTo(x, 168);
-        c.lineTo(x, 222);
-        c.stroke();
-      }
-      // Reflection pool
-      c.fillStyle = '#38bdf8';
-      c.fillRect(24, 222, 296, 28);
-      c.restore();
-
-      c.fillStyle = '#0f172a';
-      c.font = '700 13px Inter, system-ui, sans-serif';
-      c.fillText('Cantilever Glass House · Floorplan & CAD', 26, 272);
-      c.fillStyle = '#475569';
-      c.font = '400 11px Inter, system-ui, sans-serif';
-      drawWrappedText(
-        c,
-        'Natural daylight modeling paired with curved oak interiors and panoramic glazing.',
-        26,
-        292,
-        288,
-        15,
-        2
-      );
-
-      // Right Column: Material Swatches + Blueprint Notes
-      const archCards = [
-        {
-          tag: 'DESIGN · MATERIAL PALETTE',
-          title: 'Brushed Aluminum, Oak & Sapphire Glass',
-          body: 'Warm Scandinavian wood tones balance anodized steel frames.',
-        },
-        {
-          tag: 'BLUEPRINT · SPATIAL FLOW',
-          title: '1450R Ergonomic Sightlines',
-          body: 'Screens wrap naturally around human focal distance.',
-        },
-        {
-          tag: 'SKETCH · INTERACTION',
-          title: 'Hands-free architectural walkthroughs',
-          body: 'Glance at any detail card to inspect lighting & dimensions.',
-        },
-      ];
-      for (let i = 0; i < archCards.length; i++) {
-        const ac = archCards[i];
-        const cy = 74 + i * 90;
-        const active = i === activeCard;
-        c.fillStyle = active ? '#e0f2fe' : '#ffffff';
-        c.strokeStyle = active ? '#0284c7' : '#cbd5e1';
-        c.lineWidth = active ? 2 : 1;
-        c.beginPath();
-        c.roundRect(340, cy, w - 356, 80, 8);
-        c.fill();
-        c.stroke();
-
-        c.fillStyle = active ? '#0369a1' : '#64748b';
-        c.font = '700 9.5px monospace';
-        c.fillText(ac.tag, 352, cy + 18);
-        c.fillStyle = '#0f172a';
-        c.font = '700 12px Inter, system-ui, sans-serif';
-        c.fillText(ac.title, 352, cy + 36, w - 378);
-        c.fillStyle = '#475569';
-        c.font = '400 10.5px Inter, system-ui, sans-serif';
-        drawWrappedText(c, ac.body, 352, cy + 53, w - 378, 14, 2);
-      }
+    const infoRows: [string, string][] = [
+      ['Biome', 'Subalpine forest'],
+      ['Elevation', '2,140 m (7,021 ft)'],
+      ['Canopy', '88.4% Evergreen'],
+      ['NDVI Mean', '0.847 (High)'],
+      ['Dissolved O₂', '9.84 mg/L'],
+      ['Model Fit', 'R² = 0.964'],
+    ];
+    for (let r = 0; r < infoRows.length; r++) {
+      const ry = 214 + r * 20;
+      c.fillStyle = '#eaecf0';
+      c.fillRect(boxX + 6, ry - 11, boxW - 12, 1);
+      c.fillStyle = '#202122';
+      c.font = '700 9px sans-serif';
+      c.fillText(infoRows[r][0], boxX + 10, ry);
+      c.fillStyle = '#3366cc';
+      c.font = '400 9px sans-serif';
+      c.fillText(infoRows[r][1], boxX + 74, ry, boxW - 80);
     }
   };
 
@@ -1351,265 +1359,74 @@ export function createDynamicMonitorDrawer(
     timeSec: number,
     conversation?: MonitorConversationState
   ) => {
-    // Rotate cleanly starting on Nature & Environment Photography right at t = 0
-    const siteIdx = Math.floor(timeSec / 8.5) % 3;
-    const isLight = siteIdx === 2;
+    // Full-Frame High-Resolution Nature Photography Viewer on Center Monitor
+    const photoIdx = Math.floor(timeSec / 9.5) % 2;
+    const isAlpine = photoIdx === 0;
+    const activeImg = isAlpine ? NATURE_ALPINE_IMG : NATURE_WATERFALL_IMG;
 
-    if (isLight) {
-      c.fillStyle = '#f8faf8';
-      c.fillRect(0, 0, w, h);
+    c.fillStyle = '#061513';
+    c.fillRect(0, 0, w, h);
+
+    // Edge-to-edge crisp nature photograph (aspect-preserving cover fit)
+    if (activeImg && activeImg.complete && activeImg.naturalWidth > 0) {
+      drawCoverImage(c, activeImg, 0, 0, w, h);
     } else {
-      drawFrameBase(c, 'NATURE & ENVIRONMENT · GALLERY', timeSec);
+      const fallbackG = c.createLinearGradient(0, 0, 0, h);
+      fallbackG.addColorStop(0, isAlpine ? '#0284c7' : '#14532d');
+      fallbackG.addColorStop(0.55, '#0f766e');
+      fallbackG.addColorStop(1, '#064e3b');
+      c.fillStyle = fallbackG;
+      c.fillRect(0, 0, w, h);
     }
 
-    const barY = isLight ? 4 : 38;
-    const urls = [
-      'https://natureatlas.org/alpine-ecosystems',
-      'https://forestwatch.eco/waterfall-sanctuary',
-      'https://botanicart.co/environmental-journal',
-    ];
-    c.fillStyle = isLight ? '#e2e8e0' : 'rgba(13, 33, 54, 0.94)';
+    // Subtle bottom gradient scrim so caption text stays legible over photography
+    const scrim = c.createLinearGradient(0, h - 86, 0, h);
+    scrim.addColorStop(0, 'rgba(4, 15, 13, 0)');
+    scrim.addColorStop(1, 'rgba(4, 15, 13, 0.88)');
+    c.fillStyle = scrim;
+    c.fillRect(0, h - 86, w, 86);
+
+    // Minimal top-left specimen badge
+    c.fillStyle = 'rgba(6, 22, 20, 0.78)';
     c.beginPath();
-    c.roundRect(14, barY, w - 28, 26, 6);
+    c.roundRect(14, 12, 232, 24, 6);
     c.fill();
-    c.fillStyle = isLight ? '#14532d' : '#6ee7b7';
-    c.font = '700 10.5px monospace';
-    c.fillText(urls[siteIdx], 26, barY + 17);
+    c.fillStyle = '#6ee7b7';
+    c.font = '700 10px monospace';
+    c.fillText(
+      isAlpine ? 'NATURE SPECIMEN · ALPINE LAKE' : 'NATURE SPECIMEN · FOREST WATERFALL',
+      24,
+      28
+    );
 
-    if (siteIdx === 0) {
-      // SITE A: Nature & Environment Hero (Alpine Lake Photo + Waterfall Photo + Conservation Text)
-      c.fillStyle = '#071b18';
-      c.strokeStyle = 'rgba(52, 211, 153, 0.42)';
-      c.lineWidth = 1.5;
+    // Bottom Specimen Research Caption
+    c.fillStyle = '#ffffff';
+    c.font = '700 15px Inter, system-ui, sans-serif';
+    c.fillText(
+      isAlpine
+        ? 'Emerald Alpine Lake & Conifer Watershed'
+        : 'Moss Canyon Forest Waterfall & Stream',
+      18,
+      h - 32
+    );
+    c.fillStyle = '#a7f3d0';
+    c.font = '500 10.5px monospace';
+    c.fillText(
+      isAlpine
+        ? 'ELEV 2,140m · CANOPY 88.4% · NDVI 0.847 · FIELD PHOTO #04'
+        : 'CANOPY STREAM · PURE O2 9.84 mg/L · FIELD PHOTO #07',
+      18,
+      h - 13
+    );
+
+    if (conversation?.mood === 'happy') {
+      c.fillStyle = 'rgba(16, 185, 129, 0.88)';
       c.beginPath();
-      c.roundRect(16, 72, 344, 268, 10);
+      c.roundRect(w - 150, h - 38, 134, 22, 5);
       c.fill();
-      c.stroke();
-
-      c.save();
-      c.beginPath();
-      c.roundRect(24, 80, 328, 184, 8);
-      c.clip();
-      if (NATURE_ALPINE_IMG && NATURE_ALPINE_IMG.complete && NATURE_ALPINE_IMG.naturalWidth > 0) {
-        c.drawImage(NATURE_ALPINE_IMG, 24, 80, 328, 184);
-      } else {
-        const fallbackG = c.createLinearGradient(24, 80, 24, 264);
-        fallbackG.addColorStop(0, '#0284c7');
-        fallbackG.addColorStop(1, '#065f46');
-        c.fillStyle = fallbackG;
-        c.fillRect(24, 80, 328, 184);
-      }
-      c.restore();
-
-      c.fillStyle = '#6ee7b7';
-      c.font = '700 9.5px monospace';
-      c.fillText('ENVIRONMENT · PROTECTED ALPINE WATERSHED', 26, 282);
-      c.fillStyle = '#ffffff';
-      c.font = '700 13.5px Inter, system-ui, sans-serif';
-      c.fillText('Emerald Mountain Lake & Pine Reserve', 26, 302);
-      c.fillStyle = '#cbd5e1';
-      c.font = '400 10.5px Inter, system-ui, sans-serif';
-      c.fillText('Crystal glacial reflections & old-growth evergreen habitat.', 26, 322);
-
-      // Right Side: Forest Waterfall Photo Card + Nature Article Text
-      c.fillStyle = 'rgba(11, 29, 48, 0.92)';
-      c.strokeStyle = 'rgba(91, 176, 240, 0.3)';
-      c.beginPath();
-      c.roundRect(370, 72, w - 386, 148, 8);
-      c.fill();
-      c.stroke();
-
-      c.save();
-      c.beginPath();
-      c.roundRect(378, 80, w - 402, 98, 6);
-      c.clip();
-      if (NATURE_WATERFALL_IMG && NATURE_WATERFALL_IMG.complete && NATURE_WATERFALL_IMG.naturalWidth > 0) {
-        c.drawImage(NATURE_WATERFALL_IMG, 378, 80, w - 402, 98);
-      } else {
-        c.fillStyle = '#15803d';
-        c.fillRect(378, 80, w - 402, 98);
-      }
-      c.restore();
-
-      c.fillStyle = '#ffffff';
-      c.font = '700 11.5px Inter, system-ui, sans-serif';
-      c.fillText('Moss Canyon Waterfall', 380, 198);
-      c.fillStyle = '#94a3b8';
-      c.font = '500 9.5px monospace';
-      c.fillText('CANOPY STREAM · 100% CLEAN', 380, 212);
-
-      c.fillStyle = 'rgba(11, 29, 48, 0.92)';
-      c.beginPath();
-      c.roundRect(370, 228, w - 386, 112, 8);
-      c.fill();
-      c.stroke();
-      c.fillStyle = '#34d399';
-      c.font = '700 10px monospace';
-      c.fillText(
-        conversation?.mood === 'happy'
-          ? 'READER SMILING · NATURE MODE'
-          : 'NATURE FIELD NOTES',
-        382,
-        248
-      );
-      c.fillStyle = '#e2effb';
-      c.font = '400 11px Inter, system-ui, sans-serif';
-      drawWrappedText(
-        c,
-        'Forest watersheds store clean drinking water, support rich biodiversity, and cool the surrounding valley naturally.',
-        382,
-        268,
-        w - 410,
-        15,
-        4
-      );
-    } else if (siteIdx === 1) {
-      // SITE B: Forest Waterfall Full Showcase + Eco Programming Telemetry
-      c.fillStyle = '#071b18';
-      c.strokeStyle = 'rgba(52, 211, 153, 0.42)';
-      c.beginPath();
-      c.roundRect(16, 72, w - 32, 168, 10);
-      c.fill();
-      c.stroke();
-
-      c.save();
-      c.beginPath();
-      c.roundRect(24, 80, 276, 152, 8);
-      c.clip();
-      if (NATURE_WATERFALL_IMG && NATURE_WATERFALL_IMG.complete && NATURE_WATERFALL_IMG.naturalWidth > 0) {
-        c.drawImage(NATURE_WATERFALL_IMG, 24, 80, 276, 152);
-      } else {
-        c.fillStyle = '#15803d';
-        c.fillRect(24, 80, 276, 152);
-      }
-      c.restore();
-
-      c.fillStyle = '#6ee7b7';
-      c.font = '700 10px monospace';
-      c.fillText('FOREST CONSERVATION JOURNAL', 314, 102);
-      c.fillStyle = '#ffffff';
-      c.font = '700 15px Inter, system-ui, sans-serif';
-      c.fillText('Living Canopy & Stream Sanctuary', 314, 126, w - 336);
-      c.fillStyle = '#cbd5e1';
-      c.font = '400 11.5px Inter, system-ui, sans-serif';
-      drawWrappedText(
-        c,
-        'Sunlight filtering through mossy ferns feeds clear turquoise streams while optical sensors monitor ecosystem health.',
-        314,
-        148,
-        w - 336,
-        16,
-        4
-      );
-
-      c.fillStyle = 'rgba(11, 29, 48, 0.9)';
-      c.beginPath();
-      c.roundRect(16, 250, 300, 90, 8);
-      c.fill();
-      c.stroke();
-      c.fillStyle = '#34d399';
-      c.font = '700 10.5px monospace';
-      c.fillText('BIODIVERSITY · AIR QUALITY 99%', 28, 274);
-      c.fillStyle = '#e2effb';
-      c.font = '400 11px Inter, system-ui, sans-serif';
-      drawWrappedText(
-        c,
-        'Lush evergreen cover maintains humid microclimates and natural wildlife corridors.',
-        28,
-        294,
-        276,
-        15,
-        2
-      );
-
-      c.fillStyle = 'rgba(11, 29, 48, 0.9)';
-      c.beginPath();
-      c.roundRect(326, 250, w - 342, 90, 8);
-      c.fill();
-      c.stroke();
-      c.fillStyle = '#6ec4ff';
-      c.font = '700 10.5px monospace';
-      c.fillText('ENVIRONMENT SCRIPT · PYTHON', 338, 274);
-      c.fillStyle = '#e2effb';
-      c.font = '500 10.5px monospace';
-      c.fillText('stream_temp = sensor.read_celsius()', 338, 296);
-      c.fillText('canopy_lux = optical.lux_index()', 338, 316);
-    } else {
-      // Botanical Illustration & Editorial Shop Website
-      c.fillStyle = '#ffffff';
-      c.strokeStyle = '#d1fae5';
-      c.lineWidth = 1.5;
-      c.beginPath();
-      c.roundRect(16, 44, 232, 298, 10);
-      c.fill();
-      c.stroke();
-
-      // Botanical sunlit artwork
-      c.fillStyle = '#ecfdf5';
-      c.beginPath();
-      c.roundRect(26, 54, 212, 184, 8);
-      c.fill();
-      c.fillStyle = '#fbbf24';
-      c.beginPath();
-      c.arc(178, 102, 24, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#15803d';
-      c.beginPath();
-      c.ellipse(108, 166, 26, 58, -0.32, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#22c55e';
-      c.beginPath();
-      c.ellipse(148, 152, 22, 52, 0.42, 0, Math.PI * 2);
-      c.fill();
-
-      c.fillStyle = '#064e3b';
-      c.font = '700 13px Inter, system-ui, sans-serif';
-      c.fillText('Botanic Studio Prints', 28, 262);
-      c.fillStyle = '#475569';
-      c.font = '400 11px Inter, system-ui, sans-serif';
-      drawWrappedText(
-        c,
-        'Hand-drawn botanical prints & minimalist gallery posters.',
-        28,
-        282,
-        204,
-        15,
-        2
-      );
-
-      c.fillStyle = '#ffffff';
-      c.beginPath();
-      c.roundRect(260, 44, w - 276, 298, 10);
-      c.fill();
-      c.stroke();
-      c.fillStyle = '#15803d';
-      c.font = '700 10.5px monospace';
-      c.fillText('DESIGN JOURNAL · ILLUSTRATIONS & TEXT', 278, 74);
-      c.fillStyle = '#0f172a';
-      c.font = '800 16px Inter, system-ui, sans-serif';
-      c.fillText('Warm Paper Textures & Organic Forms', 278, 104);
-      c.fillStyle = '#334155';
-      c.font = '400 12px Inter, system-ui, sans-serif';
-      drawWrappedText(
-        c,
-        'Clean botanical curves paired with soft daylight palettes keep readers relaxed during long multi-monitor browsing sessions.',
-        278,
-        134,
-        w - 310,
-        19,
-        4
-      );
-
-      c.fillStyle = '#ecfdf5';
-      c.beginPath();
-      c.roundRect(278, 228, w - 310, 92, 8);
-      c.fill();
-      c.fillStyle = '#065f46';
-      c.font = '700 12px Inter, system-ui, sans-serif';
-      c.fillText('Collection Highlights', 294, 254);
-      c.font = '500 11px Inter, system-ui, sans-serif';
-      c.fillText('• Fine-Art Archival Print  ·  300 GSM Cotton', 294, 278);
-      c.fillText('• Curated Editorial Photo Essays & Sketches', 294, 298);
+      c.fillStyle = '#042f2e';
+      c.font = '800 9.5px monospace';
+      c.fillText('INSPECTING SPECIMEN', w - 140, h - 23);
     }
   };
 
@@ -1964,11 +1781,14 @@ export function createHologramSpeechDrawer(): HologramSpeechHandle {
     ctx.clearRect(0, 0, w, h);
 
     const isCam = speaker === 'camera';
-    const accent = isCam ? '#34d399' : '#6ec4ff';
+    const isReading = speaker === 'reading';
+    const accent = isCam ? '#34d399' : isReading ? '#fbbf24' : '#6ec4ff';
 
     ctx.fillStyle = isCam
       ? 'rgba(6, 36, 34, 0.92)'
-      : 'rgba(10, 26, 46, 0.92)';
+      : isReading
+        ? 'rgba(20, 26, 38, 0.92)'
+        : 'rgba(10, 26, 46, 0.92)';
     ctx.strokeStyle = accent;
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -1985,16 +1805,20 @@ export function createHologramSpeechDrawer(): HologramSpeechHandle {
     ctx.closePath();
     ctx.fill();
 
-    // Header badge + audio waveform
+    // Header badge + audio/research waveform
     ctx.fillStyle = accent;
     ctx.font = '800 13px monospace';
     const header = isCam
       ? 'WAVELO CAMERA · SPEAKING'
-      : `CHARACTER (${mood.toUpperCase()}) · REPLYING`;
+      : isReading
+        ? 'CHARACTER · RESEARCHING SCREENS'
+        : `CHARACTER (${mood.toUpperCase()}) · REPLYING`;
     ctx.fillText(header, 22, 32);
 
     for (let b = 0; b < 6; b++) {
-      const bh = 5 + Math.abs(Math.sin(timeSec * 10 + b * 0.8)) * 12;
+      const bh = isReading
+        ? 4 + Math.abs(Math.sin(timeSec * 3.5 + b * 0.6)) * 5
+        : 5 + Math.abs(Math.sin(timeSec * 10 + b * 0.8)) * 12;
       ctx.fillStyle = accent;
       ctx.fillRect(w - 72 + b * 8, 28 - bh * 0.5, 4.5, bh);
     }

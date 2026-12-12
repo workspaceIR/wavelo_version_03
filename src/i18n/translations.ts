@@ -49,6 +49,14 @@ export interface TranslationContent {
     heroPrimaryCta: string;
     heroSecondaryCta: string;
     heroEyeLabel: string;
+    heroCamera: {
+      ariaLabel: string;
+      badge: string;
+      greetings: string[];
+      scrollDownLine: string;
+      scrollUpLine: string;
+      hoverFocusLine: string;
+    };
     marqueeItems: string[];
     pillars: {
       index: string;
@@ -231,10 +239,10 @@ export const translations: Record<Language, TranslationContent> = {
       monitorLeft: 'Left Screen',
       monitorCenter: 'Center Screen',
       monitorRight: 'Right Screen',
-      feedWebsite: 'Websites',
-      feedWebShowcase: 'Web Photos & Art',
+      feedWebsite: 'Wikipedia',
+      feedWebShowcase: 'Nature Photo',
       feedDialogue: 'Q&A Chat',
-      feedCode: 'Code',
+      feedCode: 'VS Code',
       feedMath: 'Math',
       feedEyeScan: 'Eye Scan',
       feedVideo: 'Video',
@@ -253,7 +261,23 @@ export const translations: Record<Language, TranslationContent> = {
         'A motorized Wave Blue camera carriage glides left and right along a precision aluminum rail while its gimbaled lens tracks the pupil across a triple-monitor workspace—eliminating wearable headsets.',
       heroPrimaryCta: 'Explore Full Architecture',
       heroSecondaryCta: 'About Our Studio',
-      heroEyeLabel: 'Live 3D Gaze Lock',
+      heroEyeLabel: 'Live 2D Camera Gaze & Greeting',
+      heroCamera: {
+        ariaLabel:
+          'Interactive 2D WaveloT camera looking at you, greeting you, and tracking your cursor and scroll',
+        badge: 'WAVELO CAM · ONLINE',
+        greetings: [
+          'Hello there! Welcome to WaveloT — how are you doing today?',
+          'Nice to meet you! My 2D lens follows wherever you point or scroll.',
+          'Hope you are having a great day! Scroll down to explore the studio.',
+        ],
+        scrollDownLine:
+          'Scrolling down? I am looking right toward that area with you!',
+        scrollUpLine:
+          'Welcome back to the top! How is everything looking so far?',
+        hoverFocusLine:
+          'Right here with you! Move your mouse or scroll and watch me follow.',
+      },
       marqueeItems: [
         '2-DOF Linear Rail',
         '±540 mm X-Axis Travel',
@@ -693,10 +717,10 @@ export const translations: Record<Language, TranslationContent> = {
       monitorLeft: 'Linker Scherm',
       monitorCenter: 'Middelste Scherm',
       monitorRight: 'Rechter Scherm',
-      feedWebsite: 'Websites',
-      feedWebShowcase: 'Foto & Design',
+      feedWebsite: 'Wikipedia',
+      feedWebShowcase: 'Natuurfoto',
       feedDialogue: 'Vraag & Antwoord',
-      feedCode: 'Code',
+      feedCode: 'VS Code',
       feedMath: 'Wiskunde',
       feedEyeScan: 'Oogscan',
       feedVideo: 'Video',
@@ -716,7 +740,23 @@ export const translations: Record<Language, TranslationContent> = {
         'Een gemotoriseerde Golfblauwe camerawagen schuift over een aluminium lineaire rail terwijl de cardanische lens scherp op de bewegende pupil gericht blijft boven een drie-schermen werkplek.',
       heroPrimaryCta: 'Bekijk volledige architectuur',
       heroSecondaryCta: 'Over onze studio',
-      heroEyeLabel: 'Live 3D Blikrichting',
+      heroEyeLabel: 'Live 2D Camera & Begroeting',
+      heroCamera: {
+        ariaLabel:
+          'Interactieve 2D WaveloT-camera die je aankijkt, begroet en je cursor en scrollbeweging volgt',
+        badge: 'WAVELO CAM · ACTIEF',
+        greetings: [
+          'Hallo! Welkom bij WaveloT — hoe gaat het vandaag met je?',
+          'Leuk je te ontmoeten! Mijn 2D-lens kijkt mee waar je wijst of scrolt.',
+          'Ik hoop dat je een fijne dag hebt! Scroll gerust omlaag om te kijken.',
+        ],
+        scrollDownLine:
+          'Scroll je omlaag? Ik kijk meteen met je mee naar dat gedeelte!',
+        scrollUpLine:
+          'Weer terug bovenaan! Welkom terug — bevalt alles tot nu toe?',
+        hoverFocusLine:
+          'Ik kijk recht naar je! Beweeg je muis of scroll en zie hoe ik volg.',
+      },
       marqueeItems: [
         '2-DOF Lineaire Rail',
         '±540 mm X-as Bereik',

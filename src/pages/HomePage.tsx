@@ -14,6 +14,7 @@ import { OpticalAsciiTiles } from '../components/OpticalAsciiTiles';
 import { EngineeringAccordion } from '../components/EngineeringAccordion';
 import { EyeTrackingLoader } from '../components/EyeTrackingLoader';
 import { HeroInteractiveEye } from '../components/HeroInteractiveEye';
+import homeCameraMonitorUrl from '../assets/images/home_camera_monitor_top_1797095975580.jpg';
 
 const EyeTrackerScene = lazy(() =>
   import('../components/EyeTrackerScene').then((m) => ({
@@ -28,7 +29,7 @@ interface HomePageProps {
   onNavigate: (page: PageRoute) => void;
 }
 
-const HOME_HERO_IMAGE = '/src/assets/images/hero_home_wavelo_clean.webp';
+const HOME_HERO_IMAGE = homeCameraMonitorUrl;
 
 export const HomePage: React.FC<HomePageProps> = ({
   copy,
@@ -84,6 +85,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           loading="eager"
           decoding="sync"
           fetchPriority="high"
+          referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover object-[74%_42%] sm:object-center select-none"
         />
 
@@ -144,7 +146,10 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
 
             <div className="lg:col-span-5 flex justify-center lg:justify-end">
-              <HeroInteractiveEye label={copy.heroEyeLabel} />
+              <HeroInteractiveEye
+                label={copy.heroEyeLabel}
+                cameraCopy={copy.heroCamera}
+              />
             </div>
           </div>
         </div>

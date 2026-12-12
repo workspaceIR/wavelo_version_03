@@ -32,6 +32,7 @@ import {
   MONITOR_MODES,
   MonitorContentMode,
   MonitorConversationState,
+  onNaturePhotosReady,
   ResolvedMonitorMode,
 } from './eyeTrackerTextures';
 import { createRealisticOperator, OperatorMood } from './realisticOperator';
@@ -136,7 +137,7 @@ interface CameraPresetDef {
 
 const CAMERA_PRESETS: Record<CameraPresetId, CameraPresetDef> = {
   behind_user: {
-    pos: new THREE.Vector3(0.46, 0.84, 1.56),
+    pos: new THREE.Vector3(0.48, 0.9, 1.56),
     target: new THREE.Vector3(0.0, 0.42, -0.16),
   },
   camera_chase: {
@@ -215,11 +216,11 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
   const [interactionMode, setInteractionMode] =
     useState<InteractionMoodMode>('auto');
   const [leftMonitorMode, setLeftMonitorMode] =
-    useState<MonitorContentMode>('code');
+    useState<MonitorContentMode>('website');
   const [centerMonitorMode, setCenterMonitorMode] =
-    useState<MonitorContentMode>('dialogue');
-  const [rightMonitorMode, setRightMonitorMode] =
     useState<MonitorContentMode>('web_showcase');
+  const [rightMonitorMode, setRightMonitorMode] =
+    useState<MonitorContentMode>('code');
   const [isPaused, setIsPaused] = useState(false);
   const [showBeams, setShowBeams] = useState(true);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
@@ -315,9 +316,9 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
     setBackdrop('dawn');
     setReticleStyle('optical_ring');
     setInteractionMode('auto');
-    setLeftMonitorMode('code');
-    setCenterMonitorMode('dialogue');
-    setRightMonitorMode('web_showcase');
+    setLeftMonitorMode('website');
+    setCenterMonitorMode('web_showcase');
+    setRightMonitorMode('code');
     triggerPreset('behind_user');
   };
 
@@ -435,6 +436,10 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
     const leftScreenTex = leftMonitorDrawer.texture;
     const centerScreenTex = centerMonitorDrawer.texture;
     const rightScreenTex = rightMonitorDrawer.texture;
+
+    const unsubscribePhotos = onNaturePhotosReady(() => {
+      monitorsDirtyRef.current = true;
+    });
 
     // Shared PBR Materials
     const waveAccentMat = new THREE.MeshStandardMaterial({
@@ -1456,8 +1461,8 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
       36
     );
     const sharedChassisGeo = createCurvedArcShellGeometry(
-      CURVE_R + 0.0015,
-      CURVE_R + 0.024,
+      CURVE_R + 0.007,
+      CURVE_R + 0.026,
       CHASSIS_ARC_ANGLE,
       CHASSIS_H,
       0.002,
@@ -1567,12 +1572,15 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
         map: screenTex,
         emissiveMap: screenTex,
         emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: 0.34,
-        roughness: 0.22,
-        metalness: 0.04,
+        emissiveIntensity: 0.85,
+        roughness: 0.45,
+        metalness: 0.02,
+        envMapIntensity: 0.25,
       });
       const screenMesh = new THREE.Mesh(sharedScreenGeo, screenMat);
       screenMesh.position.set(0, MONITOR_CENTER_Y, 0);
+      screenMesh.castShadow = false;
+      screenMesh.receiveShadow = false;
       mGroup.add(screenMesh);
 
       return { group: mGroup, screenMat };
@@ -2272,106 +2280,104 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
         };
       }
 
-      // Auto 6-turn continuous Camera <-> Character conversation (25.8s cycle)
+      // Auto 6-turn active Research & Camera <-> Character conversation (25.8s cycle)
       const cycle = tSec % 25.8;
-      if (cycle < 4.2) {
+      if (cycle < 4.6) {
+        return {
+          speaker: 'reading',
+          mood: 'neutral',
+          cameraLine: 'Tracking gaze across the Wikipedia watershed article...',
+          operatorLine:
+            'Reading Wikipedia: Alpine forest watershed ecology & NDVI metrics...',
+          readingLineIndex: Math.floor((cycle / 4.6) * 2),
+          activeSiteName: 'en.wikipedia.org',
+          turnLabel: 'TURN 1 · RESEARCHING WIKIPEDIA (LEFT)',
+          lookAtCamera: false,
+          headTiltRoll: 0.025,
+          readingU: -0.68,
+          readingV: 0.14,
+        };
+      }
+      if (cycle < 8.8) {
+        return {
+          speaker: 'reading',
+          mood: 'happy',
+          cameraLine: 'Pupils fixated on alpine lake & forest canopy photograph...',
+          operatorLine:
+            'Inspecting the emerald alpine lake & conifer forest specimen photo...',
+          readingLineIndex: 1,
+          activeSiteName: 'nature-specimen',
+          turnLabel: 'TURN 2 · INSPECTING NATURE PHOTO (CENTER)',
+          lookAtCamera: false,
+          headTiltRoll: -0.02,
+          readingU: 0.0,
+          readingV: 0.04,
+        };
+      }
+      if (cycle < 13.4) {
+        return {
+          speaker: 'reading',
+          mood: 'curious',
+          cameraLine: 'Reading VS Code alpine_research.py & live terminal output...',
+          operatorLine:
+            'Checking VS Code: NDVI=0.847, Canopy 88.4%, R²=0.964 correlation...',
+          readingLineIndex: 2,
+          activeSiteName: 'vscode-research',
+          turnLabel: 'TURN 3 · ANALYZING VS CODE DATA (RIGHT)',
+          lookAtCamera: false,
+          headTiltRoll: 0.035,
+          readingU: 0.68,
+          readingV: -0.04,
+        };
+      }
+      if (cycle < 17.4) {
         return {
           speaker: 'camera',
           mood: 'curious',
           cameraLine:
-            'Hello! Which website photo or design on the screens catches your eye?',
-          operatorLine: 'Looking at the websites and listening to the camera...',
-          readingLineIndex: 0,
-          activeSiteName,
-          turnLabel: 'TURN 1 · CAMERA ASKING CHARACTER',
+            'How is your alpine watershed research going across the three screens?',
+          operatorLine:
+            'Checking VS Code: NDVI=0.847, Canopy 88.4%, R²=0.964 correlation...',
+          readingLineIndex: 2,
+          activeSiteName: 'vscode-research',
+          turnLabel: 'TURN 4 · CAMERA ASKING RESEARCHER',
           lookAtCamera: true,
           headTiltRoll: 0.04,
-          readingU: -0.58,
-          readingV: 0.1,
+          readingU: 0.0,
+          readingV: 0.14,
         };
       }
-      if (cycle < 8.4) {
+      if (cycle < 21.8) {
         return {
           speaker: 'operator',
           mood: 'happy',
           cameraLine:
-            'Hello! Which website photo or design on the screens catches your eye?',
+            'How is your alpine watershed research going across the three screens?',
           operatorLine:
-            'I love the TypeScript code on the left and the alpine lake & forest waterfall photos on the right!',
+            'Matching Wikipedia notes on the left with the nature photo and VS Code NDVI=0.847!',
           readingLineIndex: 1,
-          activeSiteName,
-          turnLabel: 'TURN 2 · CHARACTER ANSWERING CAMERA',
-          lookAtCamera: cycle < 6.4,
-          headTiltRoll: 0.06,
-          readingU: cycle < 7.4 ? -0.62 : 0.62,
-          readingV: 0.08,
-        };
-      }
-      if (cycle < 12.6) {
-        return {
-          speaker: 'camera',
-          mood: 'happy',
-          cameraLine:
-            'Great choice! I saw your eyes scan the code lines and pause on the emerald alpine forest photo!',
-          operatorLine:
-            'I love the TypeScript code on the left and the alpine lake & forest waterfall photos on the right!',
-          readingLineIndex: 1,
-          activeSiteName,
-          turnLabel: 'TURN 3 · CAMERA REPLYING TO CHARACTER',
-          lookAtCamera: true,
-          headTiltRoll: 0.03,
-          readingU: 0.0,
-          readingV: 0.18,
-        };
-      }
-      if (cycle < 17.0) {
-        return {
-          speaker: 'operator',
-          mood: 'sad',
-          cameraLine:
-            'Great choice! I saw your pupils pause right over the lake photo and Saturn!',
-          operatorLine:
-            'Wait—what if my eyes get tired reading all these articles? Will tracking drop?',
-          readingLineIndex: 2,
-          activeSiteName,
-          turnLabel: 'TURN 4 · CHARACTER ASKING (SAD/CONCERNED)',
-          lookAtCamera: true,
-          headTiltRoll: -0.055,
-          readingU: -0.56,
-          readingV: -0.2,
-        };
-      }
-      if (cycle < 21.4) {
-        return {
-          speaker: 'camera',
-          mood: 'curious',
-          cameraLine:
-            'Never! I detect slow blinks in 4 ms and dim my IR ring to keep you comfortable.',
-          operatorLine:
-            'Wait—what if my eyes get tired reading all these articles? Will tracking drop?',
-          readingLineIndex: 2,
-          activeSiteName,
-          turnLabel: 'TURN 5 · CAMERA ANSWERING & REASSURING',
-          lookAtCamera: true,
-          headTiltRoll: 0.02,
-          readingU: 0.0,
-          readingV: 0.16,
+          activeSiteName: 'en.wikipedia.org',
+          turnLabel: 'TURN 5 · RESEARCHER EXPLAINING FINDINGS',
+          lookAtCamera: cycle < 19.8,
+          headTiltRoll: 0.05,
+          readingU: cycle < 20.8 ? -0.66 : 0.66,
+          readingV: 0.06,
         };
       }
       return {
-        speaker: 'operator',
+        speaker: 'camera',
         mood: 'happy',
         cameraLine:
-          'Never! I detect slow blinks in 4 ms and dim my IR ring to keep you comfortable.',
+          'Verified! Canopy cover 88.4% and R²=0.964 synced with your gaze trace.',
         operatorLine:
-          'Haha, amazing! Browsing all these websites feels effortless now!',
+          'Matching Wikipedia notes on the left with the nature photo and VS Code NDVI=0.847!',
         readingLineIndex: 2,
-        activeSiteName,
-        turnLabel: 'TURN 6 · CHARACTER SMILING & REPLYING',
-        lookAtCamera: cycle < 23.8,
-        headTiltRoll: 0.065,
-        readingU: -0.52,
-        readingV: -0.14,
+        activeSiteName: 'vscode-research',
+        turnLabel: 'TURN 6 · CAMERA SYNCING RESEARCH LOG',
+        lookAtCamera: true,
+        headTiltRoll: 0.03,
+        readingU: 0.0,
+        readingV: 0.16,
       };
     };
 
@@ -2604,11 +2610,11 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
       }
 
       leftMonitorObj.screenMat.emissiveIntensity =
-        activeScreen === 'left' ? 0.42 : 0.28;
+        activeScreen === 'left' ? 0.96 : 0.78;
       centerMonitorObj.screenMat.emissiveIntensity =
-        activeScreen === 'center' ? 0.42 : 0.28;
+        activeScreen === 'center' ? 0.96 : 0.78;
       rightMonitorObj.screenMat.emissiveIntensity =
-        activeScreen === 'right' ? 0.42 : 0.28;
+        activeScreen === 'right' ? 0.96 : 0.78;
 
       // Staggered lightweight 640x360 animated monitor canvas redraws
       const monitorStepInterval = isSoftwareGl ? 0.14 : 0.032;
@@ -2881,10 +2887,10 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
         const preset = activePresetRef.current;
         if (preset === 'behind_user') {
           // Gentle panoramic sweep behind operator's head pivoting toward active gaze & camera
-          const shoulderOffset = 0.44 - _gazeTargetWorld.x * 0.24;
-          _camGoalPos.set(shoulderOffset, 0.85, 1.56);
+          const shoulderOffset = 0.48 - _gazeTargetWorld.x * 0.2;
+          _camGoalPos.set(shoulderOffset, 0.9, 1.56);
           _camGoalTarget.set(
-            _gazeTargetWorld.x * 0.28,
+            _gazeTargetWorld.x * 0.26,
             0.44,
             -0.16
           );
@@ -2960,6 +2966,7 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
 
     return () => {
       disposed = true;
+      unsubscribePhotos();
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
       resizeObserver.disconnect();

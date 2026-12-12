@@ -11,6 +11,7 @@ import {
   preloadImageAsset,
   warmSiteAssetsInBackground,
 } from './utils/assetPreloader';
+import homeCameraMonitorUrl from './assets/images/home_camera_monitor_top_1797095975580.jpg';
 
 function getInitialPage(): PageRoute {
   if (typeof window === 'undefined') return 'home';
@@ -49,7 +50,7 @@ export default function App() {
 
     let heroReady = false;
     void Promise.all([
-      preloadImageAsset('/src/assets/images/hero_home_wavelo_clean.webp'),
+      preloadImageAsset(homeCameraMonitorUrl),
       preloadImageAsset('/assets/aistudio/wavelo-logo-white.webp'),
     ]).then(() => {
       heroReady = true;

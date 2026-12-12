@@ -4,9 +4,12 @@
 export const decodedImageCache = new Set<string>();
 const inFlightPreloads = new Map<string, Promise<void>>();
 
+import homeCameraMonitorUrl from '../assets/images/home_camera_monitor_top_1797095975580.jpg';
+import productHeroCameraUrl from '../assets/images/camera_above_curved_monitor_1797095705748.jpg';
+
 export const CRITICAL_ASSETS = [
-  '/src/assets/images/hero_home_wavelo_clean.webp',
-  '/src/assets/images/hero_product_precision.webp',
+  homeCameraMonitorUrl,
+  productHeroCameraUrl,
   '/src/assets/images/hero_about_tilburg.webp',
   '/assets/aistudio/wavelo-logo-white.webp',
   '/assets/aistudio/wavelo-logo-dark.webp',

@@ -1,13 +1,4 @@
 import React, { useState } from 'react';
-import {
-  Camera,
-  Crosshair,
-  Eye,
-  Monitor,
-  ScanEye,
-  Search,
-} from 'lucide-react';
-import { ResilientImage } from './ResilientImage';
 
 type ShowcaseAngleId =
   | 'prototype_side'
@@ -419,45 +410,8 @@ export const HardwareLoupeShowcase: React.FC<HardwareLoupeShowcaseProps> = ({
 
   return (
     <div className="rounded-2xl border border-dawn-300 bg-white overflow-hidden shadow-xs">
-      {/* Optical Telemetry Pin Stage */}
-      <div className="relative aspect-[4/3] sm:aspect-[16/9] min-h-[250px] sm:min-h-[340px] max-h-[540px] w-full overflow-hidden bg-[#0a1622] select-none">
-        {/* Subtle bottom/top contrast scrims */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#06101c]/75 via-transparent to-[#06101c]/20"
-        />
-
-        {/* Numerical Hardware Telemetry Badges Anchored Directly on Lens / Rail / Pupil / Monitor */}
-        {activeStage.pins.map((pin) => {
-          const isSelected = pin.id === activePin.id;
-          return (
-            <button
-              key={pin.id}
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setSelectedPinId(pin.id);
-              }}
-              aria-pressed={isSelected}
-              style={{ left: `${pin.xPct}%`, top: `${pin.yPct}%` }}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 z-10 inline-flex items-center gap-1.5 px-2 py-1 sm:px-2.5 rounded-lg border text-[10px] sm:text-[11px] font-semibold tabular-nums transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
-                isSelected
-                  ? 'bg-[#1D5B8C] border-sky-200 text-white scale-105 shadow-[0_0_0_4px_rgba(56,189,248,0.3)]'
-                  : 'bg-[#081523]/92 border-white/45 text-white/95 hover:border-sky-300 hover:scale-105'
-              }`}
-            >
-              <span className="text-sky-300">{pin.code}</span>
-              <span aria-hidden="true" className="hidden sm:inline text-white/35">
-                ·
-              </span>
-              <span className="hidden sm:inline whitespace-nowrap">{pin.tagValue}</span>
-            </button>
-          );
-        })}
-      </div>
-
       {/* Selected Pin Full Detail Banner */}
-      <div className="p-4 sm:p-6 bg-dawn-50 border-t border-dawn-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="p-4 sm:p-6 bg-dawn-50 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1 max-w-2xl">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-semibold text-wave-700 tabular-nums">
