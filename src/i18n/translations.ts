@@ -253,6 +253,8 @@ export const translations: Record<Language, TranslationContent> = {
       telemetryAim: 'Gimbal',
       fallbackTitle: '3D Optical Preview',
       fallbackBody: 'WebGL is disabled in this browser environment.',
+      touchLockHint: 'Double-tap to enter 3D scene · Swipe to scroll page',
+      touchExitLabel: 'Done · Scroll Page',
     },
     home: {
       kicker: 'Rail-Mounted Optical Gaze Hardware · Tilburg, NL',
@@ -731,6 +733,8 @@ export const translations: Record<Language, TranslationContent> = {
       telemetryAim: 'Gimbal',
       fallbackTitle: '3D Optische Weergave',
       fallbackBody: 'WebGL is uitgeschakeld in deze browseromgeving.',
+      touchLockHint: 'Dubbeltik voor 3D-besturing · Veeg om te scrollen',
+      touchExitLabel: 'Klaar · Scroll pagina',
     },
     home: {
       kicker: 'Rail-gemonteerde Eye-Tracking Hardware · Tilburg, NL',

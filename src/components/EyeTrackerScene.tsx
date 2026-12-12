@@ -28,6 +28,7 @@ import {
   createNotebookPageTexture,
   createOakDeskTexture,
   createSoftContactShadowTexture,
+  createWallBrandPlaqueTexture,
   createWavelotMugTexture,
   MONITOR_MODES,
   MonitorContentMode,
@@ -113,6 +114,8 @@ export interface EyeTrackerSceneCopy {
   telemetryAim: string;
   fallbackTitle: string;
   fallbackBody: string;
+  touchLockHint: string;
+  touchExitLabel: string;
 }
 
 export interface RequestedCameraView {
@@ -226,6 +229,8 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [glbProgress, setGlbProgress] = useState(8);
   const [glbLoaded, setGlbLoaded] = useState(false);
+  const [isTouchMode, setIsTouchMode] = useState(false);
+  const [touch3dActive, setTouch3dActive] = useState(false);
 
   const modeRef = useRef<SceneModeId>(mode);
   const activePresetRef = useRef<CameraPresetId>(activePreset);
@@ -247,6 +252,14 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
   const showBeamsRef = useRef<boolean>(showBeams);
   const transitionActiveRef = useRef<boolean>(false);
   const followPresetRef = useRef<boolean>(true);
+  const controlsRef = useRef<OrbitControls | null>(null);
+  const rendererDomRef = useRef<HTMLCanvasElement | null>(null);
+  const lastTouchTapRef = useRef<{ time: number; x: number; y: number }>({
+    time: 0,
+    x: 0,
+    y: 0,
+  });
+  const touchStartPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
   useEffect(() => {
     modeRef.current = mode;
@@ -289,6 +302,31 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
   useEffect(() => {
     showBeamsRef.current = showBeams;
   }, [showBeams]);
+
+  useEffect(() => {
+    const updateTouchMode = () => {
+      const coarse =
+        typeof window !== 'undefined' &&
+        (window.matchMedia('(pointer: coarse)').matches ||
+          window.innerWidth < 768);
+      setIsTouchMode(coarse);
+      if (!coarse) setTouch3dActive(false);
+    };
+    updateTouchMode();
+    window.addEventListener('resize', updateTouchMode);
+    return () => window.removeEventListener('resize', updateTouchMode);
+  }, []);
+
+  useEffect(() => {
+    const allowOrbit = !isTouchMode || touch3dActive;
+    if (controlsRef.current) {
+      controlsRef.current.enabled = allowOrbit;
+    }
+    if (rendererDomRef.current) {
+      rendererDomRef.current.style.pointerEvents = allowOrbit ? 'auto' : 'none';
+      rendererDomRef.current.style.touchAction = allowOrbit ? 'none' : 'pan-y';
+    }
+  }, [isTouchMode, touch3dActive]);
 
   const triggerPreset = (preset: CameraPresetId) => {
     const def = CAMERA_PRESETS[preset];
@@ -384,11 +422,11 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
     scene.environment = envTexture;
     pmremGenerator.dispose();
 
-    // 3-Point Warm/Cool Studio Lighting
-    const hemiLight = new THREE.HemisphereLight(0xf3f7fb, 0xc3cdd8, 0.92);
+    // Warm/Cool Architectural Executive Office Lighting
+    const hemiLight = new THREE.HemisphereLight(0xf6eee2, 0xb8ad9e, 0.88);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff7ee, 1.48);
+    const keyLight = new THREE.DirectionalLight(0xfff1de, 1.44);
     keyLight.position.set(2.8, 4.2, 3.2);
     if (!isSoftwareGl) {
       keyLight.castShadow = true;
@@ -405,12 +443,16 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
     }
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x9bc4e8, 0.72);
+    const pendantFillLight = new THREE.PointLight(0xffcf94, 1.15, 7.5, 1.6);
+    pendantFillLight.position.set(0, 2.15, 0.05);
+    scene.add(pendantFillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xa4c8eb, 0.68);
     rimLight.position.set(-2.8, 2.2, -2.4);
     scene.add(rimLight);
 
     // Gentle monitor-side studio fill light so the seated operator's face & eyes stay crisp
-    const faceFillLight = new THREE.DirectionalLight(0xf6f9fc, 0.92);
+    const faceFillLight = new THREE.DirectionalLight(0xf8f3eb, 0.92);
     faceFillLight.position.set(1.1, 1.65, -2.6);
     scene.add(faceFillLight);
 
@@ -419,6 +461,8 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
     const shadowTex = createSoftContactShadowTexture();
     const oakTex = createOakDeskTexture();
     oakTex.anisotropy = maxAniso;
+    const wallPlaqueTex = createWallBrandPlaqueTexture();
+    wallPlaqueTex.anisotropy = maxAniso;
     const mugTex = createWavelotMugTexture();
     mugTex.anisotropy = maxAniso;
     const notebookTex = createNotebookPageTexture();
@@ -455,15 +499,15 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
     });
 
     const darkAnodizedMat = new THREE.MeshStandardMaterial({
-      color: 0x16212d,
-      roughness: 0.42,
-      metalness: 0.62,
+      color: 0x181c22,
+      roughness: 0.4,
+      metalness: 0.68,
     });
 
     const matteObsidianMat = new THREE.MeshStandardMaterial({
-      color: 0x1e2833,
-      roughness: 0.72,
-      metalness: 0.14,
+      color: 0x1b2028,
+      roughness: 0.7,
+      metalness: 0.16,
     });
 
     const steelRollerMat = new THREE.MeshStandardMaterial({
@@ -475,13 +519,19 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
     const deskOakMat = new THREE.MeshStandardMaterial({
       map: oakTex,
       color: 0xffffff,
-      roughness: 0.62,
-      metalness: 0.04,
+      roughness: 0.46,
+      metalness: 0.06,
+    });
+
+    const darkBrownWallMat = new THREE.MeshStandardMaterial({
+      color: 0x3b2416,
+      roughness: 0.84,
+      metalness: 0.03,
     });
 
     const dawnCeramicMat = new THREE.MeshStandardMaterial({
-      color: 0xf5f7fa,
-      roughness: 0.58,
+      color: 0xf2eee8,
+      roughness: 0.54,
       metalness: 0.06,
     });
 
@@ -504,9 +554,9 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
     scene.add(workspaceGroup);
 
     const architecturalFloorMat = new THREE.MeshStandardMaterial({
-      color: 0xd9dfe6,
-      roughness: 0.78,
-      metalness: 0.04,
+      color: 0xd7cfc4,
+      roughness: 0.28,
+      metalness: 0.08,
     });
     const studioFloor = new THREE.Mesh(
       new THREE.PlaneGeometry(14, 12),
@@ -517,17 +567,17 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
     studioFloor.receiveShadow = !isSoftwareGl;
     workspaceGroup.add(studioFloor);
 
-    // Woven architectural area rug anchored cleanly beneath desk & operator chair
+    // Large Dark Charcoal Executive Area Rug anchored cleanly beneath desk & chair
     const carpetMat = new THREE.MeshStandardMaterial({
-      color: 0x3b4856,
-      roughness: 0.94,
+      color: 0x262a30,
+      roughness: 0.95,
       metalness: 0.02,
     });
     const studioRug = new THREE.Mesh(
-      new THREE.BoxGeometry(4.5, 0.005, 3.25),
+      new THREE.BoxGeometry(4.8, 0.006, 3.55),
       carpetMat
     );
-    studioRug.position.set(0, -0.739, 0.24);
+    studioRug.position.set(0, -0.739, 0.26);
     studioRug.receiveShadow = !isSoftwareGl;
     workspaceGroup.add(studioRug);
 
@@ -535,7 +585,7 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
       map: shadowTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.42,
+      opacity: 0.46,
     });
     const floorShadow = new THREE.Mesh(
       new THREE.PlaneGeometry(4.4, 3.2),
@@ -545,132 +595,151 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
     floorShadow.position.set(0, -0.735, 0.18);
     workspaceGroup.add(floorShadow);
 
-    // Rear Architectural Concrete + Vertical Oak Slat Acoustic Wall (z = -2.25)
+    // Rear Executive Monochrome Solid Dark Brown Feature Wall (z = -2.25)
     const plasterWallMat = new THREE.MeshStandardMaterial({
-      color: 0xe2e7ee,
-      roughness: 0.86,
+      color: 0xd8d0c4,
+      roughness: 0.84,
       metalness: 0.02,
     });
     const rearWall = new THREE.Mesh(
-      new THREE.BoxGeometry(8.2, 3.4, 0.12),
-      plasterWallMat
+      new THREE.BoxGeometry(8.6, 3.5, 0.12),
+      darkBrownWallMat
     );
-    rearWall.position.set(0, 0.96, -2.31);
+    rearWall.position.set(0, 0.98, -2.31);
     rearWall.receiveShadow = !isSoftwareGl;
     workspaceGroup.add(rearWall);
 
-    // Acoustic dark felt backing behind slats + Instanced Oak Slats
-    const slatBackingMat = new THREE.MeshStandardMaterial({
-      color: 0x1e2935,
-      roughness: 0.9,
-      metalness: 0.05,
+    // Warm architectural LED light strips framing the solid dark brown wall
+    const warmLedStripMat = new THREE.MeshStandardMaterial({
+      color: 0xffe4bd,
+      emissive: new THREE.Color(0xffc778),
+      emissiveIntensity: 1.45,
+      roughness: 0.25,
     });
-    const slatBacking = new THREE.Mesh(
-      new THREE.PlaneGeometry(6.2, 3.15),
-      slatBackingMat
-    );
-    slatBacking.position.set(0, 0.86, -2.24);
-    workspaceGroup.add(slatBacking);
+    [-2.42, 2.42].forEach((lx) => {
+      const vLed = new THREE.Mesh(
+        new THREE.BoxGeometry(0.024, 3.16, 0.02),
+        warmLedStripMat
+      );
+      vLed.position.set(lx, 0.88, -2.238);
+      workspaceGroup.add(vLed);
+    });
 
-    const slatCount = 44;
-    const oakSlatGeo = new THREE.BoxGeometry(0.055, 3.12, 0.036);
-    const oakSlats = new THREE.InstancedMesh(
-      oakSlatGeo,
-      deskOakMat,
-      slatCount
-    );
-    for (let i = 0; i < slatCount; i++) {
-      const sx = -2.95 + (i / (slatCount - 1)) * 5.9;
-      _dummy.position.set(sx, 0.86, -2.215);
-      _dummy.rotation.set(0, 0, 0);
-      _dummy.scale.set(1, 1, 1);
-      _dummy.updateMatrix();
-      oakSlats.setMatrixAt(i, _dummy.matrix);
-    }
-    oakSlats.computeBoundingSphere();
-    workspaceGroup.add(oakSlats);
-
-    // Architectural upper cove beam & subtle warm indirect light strip
+    // Architectural upper ceiling soffit & warm recessed downlights
     const soffitBeam = new THREE.Mesh(
-      new THREE.BoxGeometry(7.8, 0.22, 0.56),
+      new THREE.BoxGeometry(8.2, 0.22, 0.62),
       darkAnodizedMat
     );
-    soffitBeam.position.set(0, 2.55, -2.02);
+    soffitBeam.position.set(0, 2.58, -2.02);
     workspaceGroup.add(soffitBeam);
 
     const coveLightMat = new THREE.MeshStandardMaterial({
       color: 0xfff3de,
-      emissive: new THREE.Color(0xffdca8),
-      emissiveIntensity: 0.62,
+      emissive: new THREE.Color(0xffd292),
+      emissiveIntensity: 0.95,
       roughness: 0.3,
     });
     const coveStrip = new THREE.Mesh(
-      new THREE.BoxGeometry(6.4, 0.018, 0.04),
+      new THREE.BoxGeometry(5.6, 0.02, 0.045),
       coveLightMat
     );
-    coveStrip.position.set(0, 2.43, -2.14);
+    coveStrip.position.set(0, 2.46, -2.14);
     workspaceGroup.add(coveStrip);
 
-    // Acoustic diptych artwork frames mounted cleanly on slatted feature wall
-    const frameArtworkData: Array<{ x: number; accent: number }> = [
-      { x: -1.05, accent: 0x1d5b8c },
-      { x: 1.05, accent: 0x2b71a8 },
-    ];
-    frameArtworkData.forEach(({ x, accent }) => {
-      const artFrame = new THREE.Mesh(
-        new THREE.BoxGeometry(0.86, 1.06, 0.03),
+    // Suspended Executive Linear Matte-Black & Warm-LED Pendant Fixture above desk
+    const pendantGroup = new THREE.Group();
+    pendantGroup.position.set(0, 2.36, -0.02);
+    workspaceGroup.add(pendantGroup);
+    const pendantBar = new THREE.Mesh(
+      new THREE.BoxGeometry(1.96, 0.048, 0.14),
+      darkAnodizedMat
+    );
+    const pendantGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.9, 0.1),
+      warmLedStripMat
+    );
+    pendantGlow.rotation.x = Math.PI / 2;
+    pendantGlow.position.y = -0.025;
+    [-0.78, 0.78].forEach((rx) => {
+      const rod = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.005, 0.005, 0.72, 8),
         darkAnodizedMat
       );
-      artFrame.position.set(x, 1.24, -2.18);
-      workspaceGroup.add(artFrame);
-
-      const artMat = new THREE.MeshStandardMaterial({
-        color: 0xf4f7fa,
-        roughness: 0.8,
-      });
-      const artMatte = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.76, 0.96),
-        artMat
-      );
-      artMatte.position.set(x, 1.24, -2.162);
-      workspaceGroup.add(artMatte);
-
-      const artColorMat = new THREE.MeshStandardMaterial({
-        color: accent,
-        roughness: 0.52,
-        metalness: 0.12,
-      });
-      const artPlate = new THREE.Mesh(
-        new THREE.CircleGeometry(0.22, 36),
-        artColorMat
-      );
-      artPlate.position.set(x, 1.26, -2.159);
-      workspaceGroup.add(artPlate);
+      rod.position.set(rx, 0.38, 0);
+      pendantGroup.add(rod);
     });
+    pendantGroup.add(pendantBar, pendantGlow);
 
-    // Left Corporate Glass Corridor Partition Wall (x = -3.35)
+    // Unified Single Wide Executive Backlit Brand Plaque with Header WaveloT Logo
+    const plaqueGroup = new THREE.Group();
+    plaqueGroup.position.set(0, 1.44, -2.21);
+    workspaceGroup.add(plaqueGroup);
+
+    const plaqueBackGlow = new THREE.Mesh(
+      new THREE.BoxGeometry(2.5, 0.72, 0.014),
+      warmLedStripMat
+    );
+    plaqueBackGlow.position.z = -0.015;
+    plaqueGroup.add(plaqueBackGlow);
+
+    const plaqueFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(2.44, 0.66, 0.03),
+      darkAnodizedMat
+    );
+    plaqueGroup.add(plaqueFrame);
+
+    const wallLogoMat = new THREE.MeshStandardMaterial({
+      map: wallPlaqueTex,
+      emissiveMap: wallPlaqueTex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.24,
+      roughness: 0.48,
+      metalness: 0.04,
+    });
+    const plaqueFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.4, 0.62),
+      wallLogoMat
+    );
+    plaqueFace.position.z = 0.016;
+    plaqueGroup.add(plaqueFace);
+
+    // Left Executive Glass Office Doors & Walnut Surround (x = -3.35)
     const leftWallGroup = new THREE.Group();
     leftWallGroup.position.set(-3.35, 0, 0.15);
     workspaceGroup.add(leftWallGroup);
 
-    const trackGeoH = new THREE.BoxGeometry(0.06, 0.055, 5.2);
+    const trackGeoH = new THREE.BoxGeometry(0.065, 0.06, 5.2);
     const floorTrack = new THREE.Mesh(trackGeoH, darkAnodizedMat);
     floorTrack.position.set(0, -0.715, 0);
     const topTrack = new THREE.Mesh(trackGeoH, darkAnodizedMat);
-    topTrack.position.set(0, 2.48, 0);
-    leftWallGroup.add(floorTrack, topTrack);
+    topTrack.position.set(0, 2.34, 0);
+    const walnutHeader = new THREE.Mesh(
+      new THREE.BoxGeometry(0.075, 0.34, 5.2),
+      deskOakMat
+    );
+    walnutHeader.position.set(0, 2.52, 0);
+    leftWallGroup.add(floorTrack, topTrack, walnutHeader);
 
-    const mullionGeo = new THREE.BoxGeometry(0.05, 3.2, 0.05);
-    [-2.4, -0.8, 0.8, 2.4].forEach((mz) => {
+    const mullionGeo = new THREE.BoxGeometry(0.055, 3.06, 0.055);
+    [-2.4, -0.95, 0.02, 0.98, 2.4].forEach((mz) => {
       const post = new THREE.Mesh(mullionGeo, darkAnodizedMat);
-      post.position.set(0, 0.88, mz);
+      post.position.set(0, 0.81, mz);
       leftWallGroup.add(post);
+    });
+    // Matte-black vertical executive glass door handles
+    [-0.12, 0.16].forEach((hz) => {
+      const handle = new THREE.Mesh(
+        new THREE.BoxGeometry(0.09, 0.44, 0.026),
+        darkAnodizedMat
+      );
+      handle.position.set(0.02, 0.38, hz);
+      leftWallGroup.add(handle);
     });
 
     const partitionGlassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xcbe0f2,
+      color: 0xe6d9c6,
       roughness: 0.08,
-      metalness: 0.08,
+      metalness: 0.06,
       transparent: true,
       opacity: 0.24,
       ior: 1.5,
@@ -678,14 +747,14 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
       depthWrite: false,
     });
     const glassPartitionPane = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.8, 3.12),
+      new THREE.PlaneGeometry(4.8, 3.02),
       partitionGlassMat
     );
     glassPartitionPane.rotation.y = Math.PI / 2;
-    glassPartitionPane.position.set(0, 0.88, 0);
+    glassPartitionPane.position.set(0, 0.81, 0);
     leftWallGroup.add(glassPartitionPane);
 
-    // Subtle corridor depth beyond glass partition
+    // Warm lit executive corridor beyond glass doors
     const corridorWall = new THREE.Mesh(
       new THREE.PlaneGeometry(7.2, 3.4),
       plasterWallMat
@@ -694,61 +763,104 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
     corridorWall.position.set(-1.15, 0.96, 0);
     leftWallGroup.add(corridorWall);
 
-    // Low credenza cabinet on left side (-2.55, -0.74, -1.1)
+    // Rich Brown Walnut Low 3-Drawer Credenza on left side (-2.42, -0.74, -1.55)
     const credenza = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.62, 1.32),
+      new THREE.BoxGeometry(0.62, 0.64, 0.92),
       deskOakMat
     );
-    credenza.position.set(-2.62, -0.43, -0.85);
+    credenza.position.set(-2.38, -0.42, -1.55);
     credenza.castShadow = !isSoftwareGl;
     credenza.receiveShadow = !isSoftwareGl;
     workspaceGroup.add(credenza);
 
+    [-0.22, -0.42, -0.61].forEach((dy) => {
+      const drawerPull = new THREE.Mesh(
+        new THREE.BoxGeometry(0.015, 0.014, 0.24),
+        darkAnodizedMat
+      );
+      drawerPull.position.set(-2.065, dy, -1.55);
+      workspaceGroup.add(drawerPull);
+    });
+
     const credenzaTop = new THREE.Mesh(
-      new THREE.BoxGeometry(0.48, 0.025, 1.34),
-      matteObsidianMat
+      new THREE.BoxGeometry(0.64, 0.022, 0.94),
+      deskOakMat
     );
-    credenzaTop.position.set(-2.62, -0.108, -0.85);
+    credenzaTop.position.set(-2.38, -0.09, -1.55);
     workspaceGroup.add(credenzaTop);
 
-    // Right Corporate Library & Hardware Lab Shelving Unit (x = +3.12)
+    // Right Executive Wall + Venetian Blind Window + Warm-Lit Shelving Unit (x = +3.12)
     const shelfUnitGroup = new THREE.Group();
-    shelfUnitGroup.position.set(3.12, 0, -0.58);
+    shelfUnitGroup.position.set(3.05, 0, -1.12);
     workspaceGroup.add(shelfUnitGroup);
 
     const rightBackWall = new THREE.Mesh(
-      new THREE.BoxGeometry(0.1, 3.4, 5.4),
+      new THREE.BoxGeometry(0.1, 3.5, 5.8),
       plasterWallMat
     );
-    rightBackWall.position.set(0.28, 0.96, 0.72);
+    rightBackWall.position.set(0.32, 0.98, 1.15);
     rightBackWall.receiveShadow = !isSoftwareGl;
     shelfUnitGroup.add(rightBackWall);
 
-    // Shelving steel uprights & 4 oak planks
-    [-1.12, 0, 1.12].forEach((sz) => {
+    // Executive window frame with dark Venetian blinds on right wall (z = 1.65 in shelfUnitGroup)
+    const windowFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 1.64, 1.48),
+      darkAnodizedMat
+    );
+    windowFrame.position.set(0.27, 1.08, 1.82);
+    shelfUnitGroup.add(windowFrame);
+
+    const windowSkyMat = new THREE.MeshBasicMaterial({ color: 0xdfeaf4 });
+    const windowGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.36, 1.52),
+      windowSkyMat
+    );
+    windowGlass.rotation.y = -Math.PI / 2;
+    windowGlass.position.set(0.238, 1.08, 1.82);
+    shelfUnitGroup.add(windowGlass);
+
+    for (let b = 0; b < 14; b++) {
+      const blindSlat = new THREE.Mesh(
+        new THREE.BoxGeometry(0.024, 0.012, 1.36),
+        darkAnodizedMat
+      );
+      blindSlat.position.set(0.228, 1.78 - b * 0.062, 1.82);
+      blindSlat.rotation.z = 0.25;
+      shelfUnitGroup.add(blindSlat);
+    }
+
+    // Shelving dark-steel uprights & 4 brown walnut planks with warm under-shelf LED glow
+    [-0.78, 0, 0.78].forEach((sz) => {
       const uFront = new THREE.Mesh(
-        new THREE.BoxGeometry(0.032, 2.38, 0.032),
+        new THREE.BoxGeometry(0.032, 2.44, 0.032),
         darkAnodizedMat
       );
-      uFront.position.set(-0.2, 0.45, sz);
+      uFront.position.set(-0.2, 0.48, sz);
       const uRear = new THREE.Mesh(
-        new THREE.BoxGeometry(0.032, 2.38, 0.032),
+        new THREE.BoxGeometry(0.032, 2.44, 0.032),
         darkAnodizedMat
       );
-      uRear.position.set(0.18, 0.45, sz);
+      uRear.position.set(0.18, 0.48, sz);
       shelfUnitGroup.add(uFront, uRear);
     });
 
     const shelfHeights = [-0.24, 0.34, 0.92, 1.5];
     shelfHeights.forEach((sy) => {
       const plank = new THREE.Mesh(
-        new THREE.BoxGeometry(0.42, 0.03, 2.32),
+        new THREE.BoxGeometry(0.42, 0.03, 1.68),
         deskOakMat
       );
       plank.position.set(0, sy, 0);
       plank.castShadow = !isSoftwareGl;
       plank.receiveShadow = !isSoftwareGl;
       shelfUnitGroup.add(plank);
+
+      const ledBar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.02, 0.008, 1.56),
+        warmLedStripMat
+      );
+      ledBar.position.set(0.14, sy - 0.018, 0);
+      shelfUnitGroup.add(ledBar);
     });
 
     // Instanced technical library books across shelves
@@ -769,7 +881,7 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
     let bIdx = 0;
     [0.34, 0.92].forEach((sy, rowIdx) => {
       for (let b = 0; b < 14; b++) {
-        const zPos = -0.96 + b * 0.048 + rowIdx * 0.34;
+        const zPos = -0.68 + b * 0.046 + rowIdx * 0.14;
         const hScale = 0.85 + ((b * 7) % 5) * 0.08;
         _dummy.position.set(-0.02, sy + 0.015 + 0.12 * hScale, zPos);
         _dummy.rotation.set(0, 0, b === 13 ? 0.14 : 0);
@@ -876,127 +988,145 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
       pGroup.add(leaves);
     };
 
-    buildFloorPlant(-2.12, -1.25, 1);
-    buildFloorPlant(2.08, -1.32, 3);
+    // Tall Executive Indoor Plants & Rich Walnut Desk (y = 0 tabletop)
+    buildFloorPlant(-2.62, -1.35, 1);
+    buildFloorPlant(2.58, 1.12, 3);
 
-    // High Open Corporate Acoustic Ceiling Baffles behind overhead camera zone (z < -0.9, y = 2.65)
-    const baffleGeo = new THREE.BoxGeometry(6.8, 0.16, 0.035);
+    // High Open Architectural Ceiling Baffles behind camera zone
+    const baffleGeo = new THREE.BoxGeometry(6.8, 0.14, 0.035);
     [-1.85, -1.45, -1.05].forEach((bz) => {
       const baffle = new THREE.Mesh(baffleGeo, deskOakMat);
       baffle.position.set(0, 2.62, bz);
       workspaceGroup.add(baffle);
     });
 
-    // Desk tabletop (y = 0 is top surface)
+    // Rich Brown Walnut Executive Desk Tabletop (y = 0 is top surface)
     const deskTop = new THREE.Mesh(
-      new THREE.BoxGeometry(2.96, 0.045, 1.18),
+      new THREE.BoxGeometry(3.08, 0.05, 1.22),
       deskOakMat
     );
-    deskTop.position.set(0, -0.0225, 0.06);
+    deskTop.position.set(0, -0.025, 0.06);
     deskTop.receiveShadow = !isSoftwareGl;
     deskTop.castShadow = !isSoftwareGl;
     workspaceGroup.add(deskTop);
 
-    // Desk steel frame legs reaching floor y = -0.74
-    const legGeo = new THREE.BoxGeometry(0.05, 0.7, 0.05);
+    // Matte-Black Architectural Steel Frame Loop Legs on left & walnut modesty apron
+    const legGeo = new THREE.BoxGeometry(0.055, 0.69, 0.055);
     (
       [
-        [-1.36, -0.46],
-        [1.36, -0.46],
-        [-1.36, 0.56],
-        [1.36, 0.56],
+        [-1.38, -0.44],
+        [-1.38, 0.56],
       ] as [number, number][]
     ).forEach(([lx, lz]) => {
-      const leg = new THREE.Mesh(legGeo, dawnCeramicMat);
-      leg.position.set(lx, -0.39, lz);
+      const leg = new THREE.Mesh(legGeo, darkAnodizedMat);
+      leg.position.set(lx, -0.395, lz);
       leg.castShadow = !isSoftwareGl;
       workspaceGroup.add(leg);
     });
-
-    // Architectural Articulated Desk Task Lamp on left rear corner (-1.22, 0, -0.08)
-    const lampGroup = new THREE.Group();
-    lampGroup.position.set(-1.22, 0, -0.08);
-    lampGroup.rotation.y = 0.52;
-    workspaceGroup.add(lampGroup);
-
-    const lampBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.075, 0.082, 0.014, 24),
+    const leftLoopRunner = new THREE.Mesh(
+      new THREE.BoxGeometry(0.055, 0.04, 1.06),
       darkAnodizedMat
     );
-    lampBase.position.y = 0.007;
-    lampBase.castShadow = !isSoftwareGl;
-    const lampStemLower = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.008, 0.01, 0.28, 12),
-      darkAnodizedMat
-    );
-    lampStemLower.position.set(-0.02, 0.145, 0);
-    lampStemLower.rotation.z = 0.16;
-    const lampStemUpper = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.007, 0.008, 0.26, 12),
-      brushedAlumMat
-    );
-    lampStemUpper.position.set(0.03, 0.34, 0);
-    lampStemUpper.rotation.z = -0.58;
-    const lampShade = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, 0.016, 0.048),
-      darkAnodizedMat
-    );
-    lampShade.position.set(0.14, 0.415, 0);
-    const lampDiffuser = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.16, 0.036),
-      coveLightMat
-    );
-    lampDiffuser.rotation.x = Math.PI / 2;
-    lampDiffuser.position.set(0.14, 0.406, 0);
-    lampGroup.add(lampBase, lampStemLower, lampStemUpper, lampShade, lampDiffuser);
+    leftLoopRunner.position.set(-1.38, -0.72, 0.06);
+    workspaceGroup.add(leftLoopRunner);
 
-    // Compact ceramic succulent planter on right rear desk corner (1.18, 0, -0.06)
+    const modestyPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(2.35, 0.42, 0.03),
+      deskOakMat
+    );
+    modestyPanel.position.set(-0.18, -0.26, -0.42);
+    modestyPanel.castShadow = !isSoftwareGl;
+    workspaceGroup.add(modestyPanel);
+
+    // Matching Brown Walnut Executive Drawer Pedestal on right side of desk
+    const pedestalGroup = new THREE.Group();
+    pedestalGroup.position.set(1.18, -0.395, 0.08);
+    workspaceGroup.add(pedestalGroup);
+    const pedestalBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.48, 0.69, 1.06),
+      deskOakMat
+    );
+    pedestalBody.castShadow = !isSoftwareGl;
+    pedestalBody.receiveShadow = !isSoftwareGl;
+    pedestalGroup.add(pedestalBody);
+    [-0.18, 0.06].forEach((py) => {
+      const seam = new THREE.Mesh(
+        new THREE.BoxGeometry(0.49, 0.008, 1.07),
+        darkAnodizedMat
+      );
+      seam.position.y = py;
+      pedestalGroup.add(seam);
+    });
+
+    // Sleek Executive Desk Accessories: Matte-Black Monitor Speaker (left) & Studio Headphones on Stand (right)
+    const deskSpeaker = new THREE.Mesh(
+      new THREE.BoxGeometry(0.11, 0.21, 0.13),
+      darkAnodizedMat
+    );
+    deskSpeaker.position.set(-0.88, 0.105, 0.04);
+    deskSpeaker.rotation.y = 0.34;
+    deskSpeaker.castShadow = !isSoftwareGl;
+    workspaceGroup.add(deskSpeaker);
+
+    const hpStandGroup = new THREE.Group();
+    hpStandGroup.position.set(0.92, 0, 0.16);
+    hpStandGroup.rotation.y = -0.35;
+    workspaceGroup.add(hpStandGroup);
+    const hpBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.065, 0.072, 0.012, 24),
+      darkAnodizedMat
+    );
+    hpBase.position.y = 0.006;
+    const hpStem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.01, 0.012, 0.24, 14),
+      darkAnodizedMat
+    );
+    hpStem.position.y = 0.125;
+    const hpBand = new THREE.Mesh(
+      new THREE.TorusGeometry(0.072, 0.012, 12, 24, Math.PI),
+      matteObsidianMat
+    );
+    hpBand.position.y = 0.2;
+    [-0.072, 0.072].forEach((hx) => {
+      const cup = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.036, 0.036, 0.028, 20),
+        darkAnodizedMat
+      );
+      cup.rotation.z = Math.PI / 2;
+      cup.position.set(hx, 0.155, 0);
+      hpStandGroup.add(cup);
+    });
+    hpStandGroup.add(hpBase, hpStem, hpBand);
+
+    // Warm Ceramic Executive Planter on left rear desk corner (-1.18, 0, -0.02)
     const deskPlanter = new THREE.Group();
-    deskPlanter.position.set(1.18, 0, -0.06);
+    deskPlanter.position.set(-1.18, 0, -0.02);
     workspaceGroup.add(deskPlanter);
     const smallPot = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.048, 0.038, 0.072, 20),
+      new THREE.CylinderGeometry(0.062, 0.048, 0.092, 20),
       ceramicPotMat
     );
-    smallPot.position.y = 0.036;
+    smallPot.position.y = 0.046;
     smallPot.castShadow = !isSoftwareGl;
-    const smallSoil = new THREE.Mesh(new THREE.CircleGeometry(0.044, 16), soilMat);
+    const smallSoil = new THREE.Mesh(new THREE.CircleGeometry(0.056, 16), soilMat);
     smallSoil.rotation.x = -Math.PI / 2;
-    smallSoil.position.y = 0.073;
+    smallSoil.position.y = 0.093;
     const succulentMat = new THREE.MeshStandardMaterial({
       color: 0x3b7a57,
       roughness: 0.58,
     });
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
       const frond = new THREE.Mesh(
-        new THREE.ConeGeometry(0.016, 0.056, 8),
+        new THREE.ConeGeometry(0.02, 0.088, 8),
         succulentMat
       );
-      frond.position.set(Math.cos(a) * 0.018, 0.088, Math.sin(a) * 0.018);
-      frond.rotation.z = -Math.cos(a) * 0.45;
-      frond.rotation.x = Math.sin(a) * 0.45;
+      frond.position.set(Math.cos(a) * 0.026, 0.118, Math.sin(a) * 0.026);
+      frond.rotation.z = -Math.cos(a) * 0.42;
+      frond.rotation.x = Math.sin(a) * 0.42;
       deskPlanter.add(frond);
     }
     deskPlanter.add(smallPot, smallSoil);
-
-    // Matte Workstation Tower under right side of desk (grounded at y = -0.74)
-    const pcGroup = new THREE.Group();
-    pcGroup.position.set(1.12, -0.74, -0.08);
-    workspaceGroup.add(pcGroup);
-    const pcChassis = new THREE.Mesh(
-      new THREE.BoxGeometry(0.21, 0.46, 0.44),
-      matteObsidianMat
-    );
-    pcChassis.position.y = 0.23;
-    pcChassis.castShadow = !isSoftwareGl;
-    pcChassis.receiveShadow = !isSoftwareGl;
-    const pcFrontStripe = new THREE.Mesh(
-      new THREE.BoxGeometry(0.008, 0.36, 0.008),
-      waveAccentMat
-    );
-    pcFrontStripe.position.set(-0.08, 0.23, 0.222);
-    pcGroup.add(pcChassis, pcFrontStripe);
 
     // =========================================================================
     // 1B. REALISTIC DESK MAT, MECHANICAL KEYBOARD, SCULPTED MOUSE, WAVELOT MUG,
@@ -2130,8 +2260,21 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
     const sightBeam = new THREE.Line(sightBeamGeo, sightBeamMat);
     scene.add(sightBeam);
 
-    // OrbitControls
+    // OrbitControls (locked on coarse touch until user double-taps, enabling free page scroll)
     const controls = new OrbitControls(camera, renderer.domElement);
+    controlsRef.current = controls;
+    rendererDomRef.current = renderer.domElement;
+    const initialTouchDevice =
+      window.matchMedia('(pointer: coarse)').matches ||
+      window.innerWidth < 768;
+    controls.enabled = !initialTouchDevice;
+    renderer.domElement.style.pointerEvents = initialTouchDevice
+      ? 'none'
+      : 'auto';
+    renderer.domElement.style.touchAction = initialTouchDevice
+      ? 'pan-y'
+      : 'none';
+
     controls.target.copy(CAMERA_PRESETS.behind_user.target);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.06;
@@ -2979,6 +3122,8 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
         'webglcontextlost',
         handleContextLost
       );
+      controlsRef.current = null;
+      rendererDomRef.current = null;
       controls.dispose();
       operator.dispose();
       scene.traverse((obj) => {
@@ -2994,6 +3139,7 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
       });
       shadowTex.dispose();
       oakTex.dispose();
+      wallPlaqueTex.dispose();
       mugTex.dispose();
       notebookTex.dispose();
       waveloBadgeTex.dispose();
@@ -3212,6 +3358,64 @@ export const EyeTrackerScene: React.FC<EyeTrackerSceneProps> = ({
           ref={mountRef}
           className="w-full h-full cursor-grab active:cursor-grabbing"
         />
+
+        {/* Mobile/Touch Single-Finger Page Scroll Shield (Double-tap enters 3D orbit controls) */}
+        {isTouchMode && !touch3dActive && !webglUnavailable && (
+          <div
+            style={{ touchAction: 'pan-y' }}
+            onTouchStart={(e) => {
+              const touch = e.changedTouches[0];
+              if (!touch) return;
+              touchStartPosRef.current = {
+                x: touch.clientX,
+                y: touch.clientY,
+              };
+            }}
+            onTouchEnd={(e) => {
+              const touch = e.changedTouches[0];
+              if (!touch) return;
+              const moveDist = Math.hypot(
+                touch.clientX - touchStartPosRef.current.x,
+                touch.clientY - touchStartPosRef.current.y
+              );
+              if (moveDist > 14) return;
+              const now = performance.now();
+              const prev = lastTouchTapRef.current;
+              const dist = Math.hypot(
+                touch.clientX - prev.x,
+                touch.clientY - prev.y
+              );
+              if (now - prev.time < 340 && dist < 36) {
+                e.preventDefault();
+                setTouch3dActive(true);
+                lastTouchTapRef.current = { time: 0, x: 0, y: 0 };
+              } else {
+                lastTouchTapRef.current = {
+                  time: now,
+                  x: touch.clientX,
+                  y: touch.clientY,
+                };
+              }
+            }}
+            onDoubleClick={() => setTouch3dActive(true)}
+            className="absolute inset-0 z-10 flex items-end justify-center pb-4 px-4"
+          >
+            <div className="pointer-events-none rounded-lg bg-[#081523]/80 border border-white/20 px-3.5 py-2 text-[11px] font-medium text-white shadow-sm">
+              {copy.touchLockHint}
+            </div>
+          </div>
+        )}
+
+        {/* Mobile/Touch Exit 3D Interaction Button (returns to normal page scrolling) */}
+        {isTouchMode && touch3dActive && !webglUnavailable && (
+          <button
+            type="button"
+            onClick={() => setTouch3dActive(false)}
+            className="absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-lg bg-[#081523]/90 border border-white/25 px-3 py-1.5 text-xs font-medium text-white shadow-md hover:bg-wave-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <span>{copy.touchExitLabel}</span>
+          </button>
+        )}
 
         {/* Optical Eye-Scan Loading Overlay while GLB Rig Initializes */}
         {!glbLoaded && !webglUnavailable && (

@@ -37,6 +37,15 @@ export const Header: React.FC<HeaderProps> = ({
     return () => window.removeEventListener('scroll', syncScroll);
   }, [currentPage]);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
+
   const navItems: { id: PageRoute; label: string }[] = [
     { id: 'home', label: copy.home },
     { id: 'product', label: copy.product },
@@ -59,7 +68,7 @@ export const Header: React.FC<HeaderProps> = ({
           : 'bg-transparent border-b border-transparent'
       }`}
     >
-      <div className="mx-auto max-w-[1200px] px-5 sm:px-8 h-16 flex items-center justify-between gap-6 sm:gap-8">
+      <div className="mx-auto max-w-[1200px] px-5 sm:px-8 h-16 flex items-center justify-between gap-4 sm:gap-8">
         {/* Zone 1: Brand mark */}
         <button
           type="button"
@@ -77,7 +86,7 @@ export const Header: React.FC<HeaderProps> = ({
           />
         </button>
 
-        {/* Zone 2: Clean single-line navigation links */}
+        {/* Zone 2: Desktop single-line navigation links */}
         <nav
           aria-label="Main navigation"
           className="hidden md:flex items-center gap-8"
@@ -118,12 +127,12 @@ export const Header: React.FC<HeaderProps> = ({
           })}
         </nav>
 
-        {/* Zone 3: Single EN / NL language selector */}
+        {/* Zone 3: Desktop EN / NL language selector & Mobile Hamburger button */}
         <div className="flex items-center gap-3 shrink-0">
           <div
             role="group"
             aria-label={copy.languageLabel}
-            className={`inline-flex items-center p-0.5 rounded-lg border transition-colors duration-200 ${
+            className={`hidden md:inline-flex items-center p-0.5 rounded-lg border transition-colors duration-200 ${
               solidHeader
                 ? 'bg-dawn-200 border-dawn-300'
                 : 'bg-transparent border-white/35'
@@ -174,10 +183,10 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className={`md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 ${
+            className={`md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 ${
               solidHeader
-                ? 'text-dawn-700 hover:bg-dawn-200 focus-visible:ring-wave-700'
-                : 'text-white hover:bg-white/15 focus-visible:ring-white'
+                ? 'border-dawn-200 bg-dawn-50 text-dawn-800 hover:bg-dawn-100 focus-visible:ring-wave-700'
+                : 'border-white/30 bg-white/10 text-white hover:bg-white/20 focus-visible:ring-white'
             }`}
             aria-expanded={mobileMenuOpen}
             aria-label={mobileMenuOpen ? copy.menuClose : copy.menuOpen}
@@ -204,31 +213,80 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       )}
 
-      {/* Mobile navigation drawer */}
+      {/* Mobile hamburger drawer + backdrop */}
       {mobileMenuOpen && (
-        <nav
-          aria-label="Mobile navigation"
-          className="md:hidden border-t border-dawn-200 bg-white px-5 py-4 flex flex-col gap-1"
-        >
-          {navItems.map((item) => {
-            const isActive = currentPage === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelectPage(item.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  isActive
-                    ? 'bg-wave-100 text-wave-800'
-                    : 'text-dawn-700 hover:bg-dawn-100'
-                }`}
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileMenuOpen(false)}
+            className="md:hidden fixed inset-x-0 top-16 bottom-0 bg-[#06121e]/35 z-40"
+          />
+          <nav
+            aria-label="Mobile navigation"
+            className="md:hidden relative z-50 border-t border-dawn-200 bg-white px-5 py-4 flex flex-col gap-1.5 shadow-lg"
+          >
+            {navItems.map((item) => {
+              const isActive = currentPage === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectPage(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    isActive
+                      ? 'bg-wave-100 text-wave-800'
+                      : 'text-dawn-700 hover:bg-dawn-100'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="w-1.5 h-1.5 rounded-full bg-wave-700"
+                    />
+                  )}
+                </button>
+              );
+            })}
+
+            <div className="mt-2 pt-3 border-t border-dawn-200 flex items-center justify-between px-1">
+              <span className="text-xs font-medium text-dawn-500">
+                {copy.languageLabel}
+              </span>
+              <div
+                role="group"
+                aria-label={copy.languageLabel}
+                className="inline-flex items-center p-0.5 rounded-lg border bg-dawn-200 border-dawn-300"
               >
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
+                <button
+                  type="button"
+                  onClick={() => onLanguageChange('en')}
+                  aria-pressed={language === 'en'}
+                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    language === 'en'
+                      ? 'bg-dawn-50 text-wave-800 shadow-xs'
+                      : 'text-dawn-600 hover:text-dawn-900'
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onLanguageChange('nl')}
+                  aria-pressed={language === 'nl'}
+                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    language === 'nl'
+                      ? 'bg-dawn-50 text-wave-800 shadow-xs'
+                      : 'text-dawn-600 hover:text-dawn-900'
+                  }`}
+                >
+                  NL
+                </button>
+              </div>
+            </div>
+          </nav>
+        </>
       )}
     </header>
   );

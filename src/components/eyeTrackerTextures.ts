@@ -96,7 +96,7 @@ export interface MonitorConversationState {
 }
 
 /**
- * 512x512 warm Scandinavian light-oak desktop grain texture.
+ * 512x512 rich executive brown walnut wood-grain texture for desk & cabinetry.
  */
 export function createOakDeskTexture(): THREE.CanvasTexture {
   const size = 512;
@@ -107,20 +107,20 @@ export function createOakDeskTexture(): THREE.CanvasTexture {
 
   if (ctx) {
     const baseGrad = ctx.createLinearGradient(0, 0, size, size);
-    baseGrad.addColorStop(0.0, '#e5dbce');
-    baseGrad.addColorStop(0.5, '#dfd3c3');
-    baseGrad.addColorStop(1.0, '#d8cab8');
+    baseGrad.addColorStop(0.0, '#6e472b');
+    baseGrad.addColorStop(0.5, '#5b3920');
+    baseGrad.addColorStop(1.0, '#492c18');
     ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, size, size);
 
     const staveCount = 6;
     const staveH = size / staveCount;
     for (let s = 0; s < staveCount; s++) {
-      const shade = ((s % 3) - 1) * 4;
-      ctx.fillStyle = `rgba(${180 + shade}, ${160 + shade}, ${138 + shade}, 0.08)`;
+      const shade = ((s % 3) - 1) * 7;
+      ctx.fillStyle = `rgba(${94 + shade}, ${58 + shade}, ${32 + shade}, 0.18)`;
       ctx.fillRect(0, s * staveH, size, staveH - 1);
-      ctx.fillStyle = 'rgba(130, 108, 86, 0.1)';
-      ctx.fillRect(0, s * staveH, size, 1);
+      ctx.fillStyle = 'rgba(34, 18, 9, 0.22)';
+      ctx.fillRect(0, s * staveH, size, 1.5);
     }
 
     let seed = 31337;
@@ -129,15 +129,15 @@ export function createOakDeskTexture(): THREE.CanvasTexture {
       return (seed - 1) / 2147483646;
     };
 
-    for (let i = 0; i < 220; i++) {
+    for (let i = 0; i < 240; i++) {
       const y0 = rand() * size;
       const amp = 1 + rand() * 3.5;
       const freq = 0.008 + rand() * 0.012;
       ctx.strokeStyle =
         rand() > 0.35
-          ? `rgba(156, 132, 108, ${0.06 + rand() * 0.09})`
-          : `rgba(246, 240, 232, ${0.08 + rand() * 0.09})`;
-      ctx.lineWidth = 0.7 + rand() * 1.2;
+          ? `rgba(38, 20, 10, ${0.12 + rand() * 0.14})`
+          : `rgba(148, 98, 60, ${0.09 + rand() * 0.1})`;
+      ctx.lineWidth = 0.7 + rand() * 1.4;
       ctx.beginPath();
       ctx.moveTo(0, y0);
       for (let x = 24; x <= size; x += 24) {
@@ -152,6 +152,115 @@ export function createOakDeskTexture(): THREE.CanvasTexture {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(2, 1);
+  return tex;
+}
+
+/**
+ * 256x256 deep espresso-walnut architectural wood texture for acoustic wall slats.
+ */
+export function createWalnutSlatTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  if (ctx) {
+    const g = ctx.createLinearGradient(0, 0, 0, size);
+    g.addColorStop(0, '#3e2b1d');
+    g.addColorStop(0.5, '#312116');
+    g.addColorStop(1, '#261910');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+
+    for (let i = 0; i < 90; i++) {
+      const x = (i / 90) * size;
+      ctx.strokeStyle =
+        i % 3 === 0 ? 'rgba(20, 12, 7, 0.28)' : 'rgba(92, 64, 42, 0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + Math.sin(i) * 2, size);
+      ctx.stroke();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+/**
+ * 1024x288 unified executive backlit wall plaque texture displaying the exact header WaveloT logo.
+ */
+export function createWallBrandPlaqueTexture(): THREE.CanvasTexture {
+  const w = 1024;
+  const h = 288;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+
+  const paintBase = () => {
+    if (!ctx) return;
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#f5f2ed');
+    bg.addColorStop(0.5, '#efebe4');
+    bg.addColorStop(1, '#e6e0d6');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle crisp architectural inset frame border
+    ctx.strokeStyle = 'rgba(29, 91, 140, 0.16)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(14, 14, w - 28, h - 28);
+  };
+
+  paintBase();
+  if (ctx) {
+    // Immediate procedural fallback until wavelo-logo-dark.webp finishes decoding
+    ctx.fillStyle = '#0f2338';
+    ctx.font = '700 72px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('WaveloT.tech', w / 2, h / 2 - 4);
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 18px Inter, system-ui, sans-serif';
+    ctx.fillText('OPTICAL GAZE ARCHITECTURE · TILBURG', w / 2, h / 2 + 54);
+    ctx.textAlign = 'left';
+  }
+
+  if (typeof Image !== 'undefined') {
+    const logoImg = new Image();
+    logoImg.onload = () => {
+      if (!ctx || logoImg.naturalWidth <= 0) return;
+      paintBase();
+      const maxW = w * 0.72;
+      const maxH = h * 0.56;
+      const aspect = logoImg.naturalWidth / Math.max(logoImg.naturalHeight, 1);
+      let drawW = maxW;
+      let drawH = drawW / aspect;
+      if (drawH > maxH) {
+        drawH = maxH;
+        drawW = drawH * aspect;
+      }
+      ctx.drawImage(
+        logoImg,
+        (w - drawW) * 0.5,
+        (h - drawH) * 0.5,
+        drawW,
+        drawH
+      );
+      tex.needsUpdate = true;
+    };
+    logoImg.src = '/assets/aistudio/wavelo-logo-dark.webp';
+  }
+
   return tex;
 }
 
